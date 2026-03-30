@@ -1,0 +1,31 @@
+follow_me:
+  ros__parameters:
+    # ── Which tag to follow ──
+    target_tag_id: "HUMAN_01"     # must match the person's Human Tag ID
+
+    # ── Control ──
+    target_distance: 1.0          # desired following distance (m)
+    distance_tolerance: 1.0       # +/- tolerance band (m)
+    max_linear_vel: 0.3           # m/s
+    max_angular_vel: 1.0          # rad/s
+    kp_linear: 0.5                # proportional gain – linear
+    kp_angular: 1.5               # proportional gain – angular
+
+    # ── Fail-safe ──
+    qf_threshold: 30              # stop if quality factor below this
+    timeout_sec: 2.0              # stop if no tag data for this long (s)
+
+target_tag_sim:
+  ros__parameters:
+    # ── Person simulation ──
+    tag_id: "HUMAN_01"            # must match follow_me.target_tag_id
+    pan_id: "0001"
+    gateway_id: "SIM_GW"
+
+    # ── Movement ──
+    radius: 2.5                   # circular path radius (m)
+    center_x: 0.0
+    center_y: 0.0
+    speed: 0.3                    # angular speed (rad/s)
+    publish_rate: 10.0
+    mode: "circle"                # "circle" or "manual" (RViz Publish Point)

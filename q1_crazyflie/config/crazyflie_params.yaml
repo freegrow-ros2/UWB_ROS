@@ -1,0 +1,32 @@
+crazyflie_driver:
+  ros__parameters:
+    # --- Radio ---
+    uris:
+      - "radio://0/80/2M"
+    # uris 예시 (멀티 드론):
+    #   - "radio://0/80/2M/E7E7E7E701"
+    #   - "radio://0/80/2M/E7E7E7E702"
+    #   - "radio://0/90/2M/E7E7E7E703"
+
+    # --- Flight dynamics ---
+    max_velocity_xy: 0.5        # m/s
+    max_velocity_z: 0.3         # m/s
+    reached_threshold: 0.05     # m - 목표 도달 판정 거리
+
+    # --- Safety ---
+    boundary_x: 2.0             # ±X 비행 제한 (m)
+    boundary_y: 2.0             # ±Y 비행 제한 (m)
+    boundary_z_max: 2.0         # 최대 고도 (m)
+    emergency_stop_enabled: true
+
+    # --- Thrust (raw 모드) ---
+    hover_thrust: 39000         # 호버링 thrust (CF2.1 기본 ~38000-40000)
+    max_thrust: 50000           # 이륙 ramp 최대값
+    thrust_ramp_step: 1500      # 이륙 시 thrust 증가 단계
+
+    # --- Control loop ---
+    control_rate: 20.0          # Hz
+
+    # --- Logging ---
+    enable_battery_log: true
+    low_battery_voltage: 3.3    # V - 저전압 경고 임계치

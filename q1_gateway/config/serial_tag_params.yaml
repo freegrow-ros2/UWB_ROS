@@ -1,0 +1,8 @@
+q1_serial_tag:
+  ros__parameters:
+    serial_port: "/dev/ttyUSB0"
+    baud_rate: 115200
+    mode: "lep"                   # "lep" (위치만) or "lec" (위치+앵커거리)
+    frame_id: "uwb_link"
+    update_rate_normal: 1         # x100ms (1=100ms)
+    update_rate_static: 10        # x100ms (10=1000ms)

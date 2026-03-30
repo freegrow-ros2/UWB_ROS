@@ -1,0 +1,29 @@
+geofence_node:
+  ros__parameters:
+    check_rate: 10.0
+
+    zone_names: ["danger_zone", "restricted_area", "charging_station"]
+
+    # ── Forbidden zone: robot stops immediately ──
+    danger_zone:
+      type: "forbidden"
+      x_min: 3.0
+      x_max: 4.5
+      y_min: 2.0
+      y_max: 3.5
+
+    # ── Warning zone: alert only, no stop ──
+    restricted_area:
+      type: "warn"
+      x_min: -4.0
+      x_max: -2.5
+      y_min: -3.5
+      y_max: -2.0
+
+    # ── Allowed zone: informational ──
+    charging_station:
+      type: "allowed"
+      x_min: -1.0
+      x_max: 1.0
+      y_min: -1.0
+      y_max: 1.0

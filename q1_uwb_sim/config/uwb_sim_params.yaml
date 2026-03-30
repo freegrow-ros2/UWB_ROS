@@ -1,0 +1,23 @@
+q1_uwb_sim:
+  ros__parameters:
+    # Anchor positions [x, y, z] in metres (room corners, mounted at 2 m height)
+    anchor0: [-4.5, -3.5, 2.0]   # red
+    anchor1: [ 4.5, -3.5, 2.0]   # green
+    anchor2: [ 4.5,  3.5, 2.0]   # blue
+    anchor3: [-4.5,  3.5, 2.0]   # yellow
+
+    # Gaussian range noise standard deviation (metres)
+    range_noise_std: 0.05
+
+    # Tag identity (simulated)
+    tag_id: "SIM_TAG_01"
+    pan_id: "0001"
+
+    # TF frame for PointStamped
+    frame_id: "uwb_link"
+
+    # Height of UWB tag above base_link (metres)
+    uwb_z_offset: 0.3
+
+    # Publish rate (Hz)
+    publish_rate: 10.0

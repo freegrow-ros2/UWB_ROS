@@ -1,0 +1,243 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <world name="q1_uwb_room">
+
+    <!-- ==================== PHYSICS ==================== -->
+    <physics type="ode">
+      <real_time_update_rate>1000</real_time_update_rate>
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <!-- ==================== SCENE ==================== -->
+    <scene>
+      <ambient>0.4 0.4 0.4 1</ambient>
+      <background>0.7 0.7 0.7 1</background>
+      <shadows>true</shadows>
+    </scene>
+
+    <!-- ==================== LIGHT ==================== -->
+    <include>
+      <uri>model://sun</uri>
+    </include>
+
+    <!-- ==================== GROUND PLANE ==================== -->
+    <include>
+      <uri>model://ground_plane</uri>
+    </include>
+
+    <!-- ==================== ROOM: 10m x 8m ==================== -->
+    <!-- Floor -->
+    <model name="floor">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box><size>10 8 0.02</size></box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box><size>10 8 0.02</size></box>
+          </geometry>
+          <material>
+            <ambient>0.85 0.85 0.80 1</ambient>
+            <diffuse>0.90 0.90 0.85 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <pose>0 0 0.01 0 0 0</pose>
+    </model>
+
+    <!-- Wall North (y = +4) -->
+    <model name="wall_north">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>10 0.15 2.5</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>10 0.15 2.5</size></box></geometry>
+          <material>
+            <ambient>0.9 0.9 0.9 1</ambient>
+            <diffuse>0.95 0.95 0.95 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <pose>0 4.075 1.25 0 0 0</pose>
+    </model>
+
+    <!-- Wall South (y = -4) -->
+    <model name="wall_south">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>10 0.15 2.5</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>10 0.15 2.5</size></box></geometry>
+          <material>
+            <ambient>0.9 0.9 0.9 1</ambient>
+            <diffuse>0.95 0.95 0.95 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <pose>0 -4.075 1.25 0 0 0</pose>
+    </model>
+
+    <!-- Wall East (x = +5) -->
+    <model name="wall_east">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>0.15 8.30 2.5</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>0.15 8.30 2.5</size></box></geometry>
+          <material>
+            <ambient>0.9 0.9 0.9 1</ambient>
+            <diffuse>0.95 0.95 0.95 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <pose>5.075 0 1.25 0 0 0</pose>
+    </model>
+
+    <!-- Wall West (x = -5) -->
+    <model name="wall_west">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>0.15 8.30 2.5</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>0.15 8.30 2.5</size></box></geometry>
+          <material>
+            <ambient>0.9 0.9 0.9 1</ambient>
+            <diffuse>0.95 0.95 0.95 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <pose>-5.075 0 1.25 0 0 0</pose>
+    </model>
+
+    <!-- ==================== ANCHOR MARKERS ==================== -->
+    <!-- Anchor 0: RED (-4.5, -3.5, 2.0) -->
+    <model name="anchor_0_red">
+      <static>true</static>
+      <link name="link">
+        <visual name="visual">
+          <geometry><sphere><radius>0.08</radius></sphere></geometry>
+          <material>
+            <ambient>0.9 0.0 0.0 1</ambient>
+            <diffuse>1.0 0.0 0.0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <pose>-4.5 -3.5 2.0 0 0 0</pose>
+    </model>
+
+    <!-- Anchor 0 label -->
+    <model name="anchor_0_pole">
+      <static>true</static>
+      <link name="link">
+        <visual name="visual">
+          <geometry><cylinder><radius>0.015</radius><length>0.5</length></cylinder></geometry>
+          <material>
+            <ambient>0.8 0.0 0.0 1</ambient>
+            <diffuse>0.9 0.0 0.0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <pose>-4.5 -3.5 1.75 0 0 0</pose>
+    </model>
+
+    <!-- Anchor 1: GREEN (4.5, -3.5, 2.0) -->
+    <model name="anchor_1_green">
+      <static>true</static>
+      <link name="link">
+        <visual name="visual">
+          <geometry><sphere><radius>0.08</radius></sphere></geometry>
+          <material>
+            <ambient>0.0 0.9 0.0 1</ambient>
+            <diffuse>0.0 1.0 0.0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <pose>4.5 -3.5 2.0 0 0 0</pose>
+    </model>
+
+    <model name="anchor_1_pole">
+      <static>true</static>
+      <link name="link">
+        <visual name="visual">
+          <geometry><cylinder><radius>0.015</radius><length>0.5</length></cylinder></geometry>
+          <material>
+            <ambient>0.0 0.8 0.0 1</ambient>
+            <diffuse>0.0 0.9 0.0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <pose>4.5 -3.5 1.75 0 0 0</pose>
+    </model>
+
+    <!-- Anchor 2: BLUE (4.5, 3.5, 2.0) -->
+    <model name="anchor_2_blue">
+      <static>true</static>
+      <link name="link">
+        <visual name="visual">
+          <geometry><sphere><radius>0.08</radius></sphere></geometry>
+          <material>
+            <ambient>0.0 0.0 0.9 1</ambient>
+            <diffuse>0.0 0.0 1.0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <pose>4.5 3.5 2.0 0 0 0</pose>
+    </model>
+
+    <model name="anchor_2_pole">
+      <static>true</static>
+      <link name="link">
+        <visual name="visual">
+          <geometry><cylinder><radius>0.015</radius><length>0.5</length></cylinder></geometry>
+          <material>
+            <ambient>0.0 0.0 0.8 1</ambient>
+            <diffuse>0.0 0.0 0.9 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <pose>4.5 3.5 1.75 0 0 0</pose>
+    </model>
+
+    <!-- Anchor 3: YELLOW (-4.5, 3.5, 2.0) -->
+    <model name="anchor_3_yellow">
+      <static>true</static>
+      <link name="link">
+        <visual name="visual">
+          <geometry><sphere><radius>0.08</radius></sphere></geometry>
+          <material>
+            <ambient>0.9 0.9 0.0 1</ambient>
+            <diffuse>1.0 1.0 0.0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <pose>-4.5 3.5 2.0 0 0 0</pose>
+    </model>
+
+    <model name="anchor_3_pole">
+      <static>true</static>
+      <link name="link">
+        <visual name="visual">
+          <geometry><cylinder><radius>0.015</radius><length>0.5</length></cylinder></geometry>
+          <material>
+            <ambient>0.8 0.8 0.0 1</ambient>
+            <diffuse>0.9 0.9 0.0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <pose>-4.5 3.5 1.75 0 0 0</pose>
+    </model>
+
+  </world>
+</sdf>

@@ -1,0 +1,87 @@
+# ── 드론 호버 테스트 (EKF + IQR + PID) ──
+# UWB 태그(DWM1001 ~5g) 장착 상태 시뮬레이션
+# Bitcraze 공식 CF2.1 Gazebo SDF — Full Rigid Body Dynamics
+# PID/EKF 최적값: 189+163세트 병렬 튜닝 결과
+
+crazyflie_sim:
+  ros__parameters:
+    num_drones: 1
+    start_x: [0.0]
+    start_y: [0.0]
+    sim_rate: 50.0
+    reached_threshold: 0.05
+    # ── CF2.1 강체 파라미터 (Bitcraze SDF) ──
+    mass: 0.0282
+    gravity: 9.81
+    Ixx: 1.6571710e-05
+    Iyy: 1.6655602e-05
+    Izz: 2.9261652e-05
+    arm_length: 0.031
+    kf: 1.28192e-08
+    km: 0.005964552
+    max_motor_w: 4791.0         # 0802-10000KV 30g/motor (T/W=3.6)
+    motor_tau: 0.02
+    rotor_drag: 8.06428e-05
+    drag_xy: 0.5
+    drag_z: 0.3
+    # ── 내장 컨트롤러 ──
+    ctrl_kp_xy: 1.0
+    ctrl_kd_xy: 0.5
+    ctrl_kp_z: 15.0
+    ctrl_ki_z: 4.0
+    ctrl_kd_z: 15.0
+    ctrl_kp_att_rp: 0.2
+    ctrl_kd_att_rp: 0.06
+    ctrl_kp_att_y: 1.0
+    ctrl_kd_att_y: 0.5
+    # ── IMU 노이즈 ──
+    imu_accel_noise_std: 0.1
+    imu_gyro_noise_std: 0.01
+    imu_accel_bias: 0.02
+    imu_bias_drift: 0.0001
+    # ── UWB 태그 질량 ──
+    extra_mass_ratio: 0.177
+
+uwb_drone_sim:
+  ros__parameters:
+    num_drones: 1
+    anchor0: [-4.5, -3.5, 2.0]
+    anchor1: [ 4.5, -3.5, 2.0]
+    anchor2: [ 4.5,  3.5, 2.0]
+    anchor3: [-4.5,  3.5, 2.0]
+    range_noise_std: 0.10
+    tag_prefix: "DEV_TAG_"
+    pan_id: "0001"
+    gateway_id: "SIM_GW"
+    publish_rate: 10.0
+
+ekf_estimator:
+  ros__parameters:
+    drone_id: 0
+    ekf_rate: 100.0
+    iqr_window_size: 20
+    iqr_k: 1.5
+    baro_noise_std: 0.02
+    min_quality: 20
+    # ── EKF 최적값 (163세트 튜닝 결과) ──
+    process_noise_pos: 0.022
+    process_noise_vel: 0.22
+    uwb_meas_noise_xy: 0.135
+    uwb_meas_noise_z: 0.20
+    baro_meas_noise: 0.022
+    imu_meas_noise: 0.12
+
+drone_hover_test:
+  ros__parameters:
+    drone_id: 0
+    takeoff_height: 0.5
+    hover_duration: 10.0
+    control_rate: 50.0
+    # ── PID 최적값 (189세트 튜닝 결과) ──
+    pid_kp: 1.000
+    pid_ki: 0.095
+    pid_kd: 0.395
+    xy_pid_kp: 1.000
+    xy_pid_ki: 0.095
+    xy_pid_kd: 0.395
+    auto_tune: false

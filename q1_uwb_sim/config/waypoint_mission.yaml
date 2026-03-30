@@ -1,0 +1,16 @@
+# ── Waypoint Mission (1대, UWB 태그 장착) ──
+# T/W=1.08이므로 좁은 범위(±1m)에서 천천히 비행
+
+waypoint_mission:
+  ros__parameters:
+    num_drones: 1
+    tag_prefix: "DEV_TAG_"
+    takeoff_height: 0.5
+    hover_time: 3.0
+    reached_threshold: 0.5    # UWB 노이즈 + 제한된 기동성 고려
+    auto_start: true
+
+    # ── Drone 0: 작은 사각형 (±0.5m) ──
+    cf0_waypoints_x: [-0.5, -0.5,  0.5,  0.5]
+    cf0_waypoints_y: [-0.5,  0.5,  0.5, -0.5]
+    cf0_waypoints_z: [ 0.5,  0.5,  0.5,  0.5]

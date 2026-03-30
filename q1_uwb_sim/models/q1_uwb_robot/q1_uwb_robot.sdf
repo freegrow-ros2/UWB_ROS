@@ -1,0 +1,216 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <model name="q1_uwb_robot">
+    <static>false</static>
+
+    <!-- ==================== BASE FOOTPRINT ==================== -->
+    <link name="base_footprint"/>
+
+    <joint name="base_joint" type="fixed">
+      <parent>base_footprint</parent>
+      <child>base_link</child>
+      <pose>0 0 0.05 0 0 0</pose>
+    </joint>
+
+    <!-- ==================== BASE LINK (box body) ==================== -->
+    <link name="base_link">
+      <pose>0 0 0.05 0 0 0</pose>
+      <inertial>
+        <mass>5.0</mass>
+        <inertia>
+          <ixx>0.0292</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>0.0417</iyy><iyz>0</iyz>
+          <izz>0.0567</izz>
+        </inertia>
+      </inertial>
+      <collision name="base_collision">
+        <geometry>
+          <box><size>0.30 0.26 0.10</size></box>
+        </geometry>
+      </collision>
+      <visual name="base_visual">
+        <geometry>
+          <box><size>0.30 0.26 0.10</size></box>
+        </geometry>
+        <material>
+          <ambient>0.3 0.3 0.3 1</ambient>
+          <diffuse>0.5 0.5 0.5 1</diffuse>
+        </material>
+      </visual>
+    </link>
+
+    <!-- ==================== LEFT WHEEL ==================== -->
+    <link name="wheel_left_link">
+      <pose>0 0.15 0.05 -1.5708 0 0</pose>
+      <inertial>
+        <mass>0.5</mass>
+        <inertia>
+          <ixx>0.000325</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>0.000325</iyy><iyz>0</iyz>
+          <izz>0.000625</izz>
+        </inertia>
+      </inertial>
+      <collision name="wheel_left_collision">
+        <geometry>
+          <cylinder><radius>0.05</radius><length>0.03</length></cylinder>
+        </geometry>
+        <surface>
+          <friction>
+            <ode><mu>1.0</mu><mu2>1.0</mu2></ode>
+          </friction>
+        </surface>
+      </collision>
+      <visual name="wheel_left_visual">
+        <geometry>
+          <cylinder><radius>0.05</radius><length>0.03</length></cylinder>
+        </geometry>
+        <material>
+          <ambient>0.1 0.1 0.1 1</ambient>
+          <diffuse>0.2 0.2 0.2 1</diffuse>
+        </material>
+      </visual>
+    </link>
+
+    <joint name="wheel_left_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>wheel_left_link</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit><effort>20</effort><velocity>10</velocity></limit>
+      </axis>
+    </joint>
+
+    <!-- ==================== RIGHT WHEEL ==================== -->
+    <link name="wheel_right_link">
+      <pose>0 -0.15 0.05 -1.5708 0 0</pose>
+      <inertial>
+        <mass>0.5</mass>
+        <inertia>
+          <ixx>0.000325</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>0.000325</iyy><iyz>0</iyz>
+          <izz>0.000625</izz>
+        </inertia>
+      </inertial>
+      <collision name="wheel_right_collision">
+        <geometry>
+          <cylinder><radius>0.05</radius><length>0.03</length></cylinder>
+        </geometry>
+        <surface>
+          <friction>
+            <ode><mu>1.0</mu><mu2>1.0</mu2></ode>
+          </friction>
+        </surface>
+      </collision>
+      <visual name="wheel_right_visual">
+        <geometry>
+          <cylinder><radius>0.05</radius><length>0.03</length></cylinder>
+        </geometry>
+        <material>
+          <ambient>0.1 0.1 0.1 1</ambient>
+          <diffuse>0.2 0.2 0.2 1</diffuse>
+        </material>
+      </visual>
+    </link>
+
+    <joint name="wheel_right_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>wheel_right_link</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit><effort>20</effort><velocity>10</velocity></limit>
+      </axis>
+    </joint>
+
+    <!-- ==================== CASTER WHEEL ==================== -->
+    <link name="caster_link">
+      <pose>-0.12 0 0.025 0 0 0</pose>
+      <inertial>
+        <mass>0.2</mass>
+        <inertia>
+          <ixx>0.00004</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>0.00004</iyy><iyz>0</iyz>
+          <izz>0.00004</izz>
+        </inertia>
+      </inertial>
+      <collision name="caster_collision">
+        <geometry>
+          <sphere><radius>0.025</radius></sphere>
+        </geometry>
+        <surface>
+          <friction>
+            <ode><mu>0.0</mu><mu2>0.0</mu2></ode>
+          </friction>
+        </surface>
+      </collision>
+      <visual name="caster_visual">
+        <geometry>
+          <sphere><radius>0.025</radius></sphere>
+        </geometry>
+        <material>
+          <ambient>0.2 0.2 0.2 1</ambient>
+          <diffuse>0.3 0.3 0.3 1</diffuse>
+        </material>
+      </visual>
+    </link>
+
+    <joint name="caster_joint" type="ball">
+      <parent>base_link</parent>
+      <child>caster_link</child>
+    </joint>
+
+    <!-- ==================== UWB TAG LINK ==================== -->
+    <link name="uwb_link">
+      <pose>0 0 0.4 0 0 0</pose>
+      <inertial>
+        <mass>0.01</mass>
+        <inertia>
+          <ixx>0.000001</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>0.000001</iyy><iyz>0</iyz>
+          <izz>0.000001</izz>
+        </inertia>
+      </inertial>
+      <visual name="uwb_visual">
+        <geometry>
+          <box><size>0.03 0.03 0.01</size></box>
+        </geometry>
+        <material>
+          <ambient>0.0 0.8 0.0 1</ambient>
+          <diffuse>0.0 1.0 0.0 1</diffuse>
+        </material>
+      </visual>
+    </link>
+
+    <joint name="uwb_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>uwb_link</child>
+    </joint>
+
+    <!-- ==================== DIFF DRIVE PLUGIN ==================== -->
+    <plugin name="diff_drive" filename="libgazebo_ros_diff_drive.so">
+      <ros>
+        <namespace>/</namespace>
+      </ros>
+
+      <left_joint>wheel_left_joint</left_joint>
+      <right_joint>wheel_right_joint</right_joint>
+
+      <wheel_separation>0.30</wheel_separation>
+      <wheel_diameter>0.10</wheel_diameter>
+
+      <max_wheel_torque>20.0</max_wheel_torque>
+      <max_wheel_acceleration>1.0</max_wheel_acceleration>
+
+      <command_topic>cmd_vel</command_topic>
+      <publish_odom>true</publish_odom>
+      <publish_odom_tf>true</publish_odom_tf>
+      <publish_wheel_tf>true</publish_wheel_tf>
+
+      <odometry_topic>odom</odometry_topic>
+      <odometry_frame>odom</odometry_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+
+      <update_rate>30.0</update_rate>
+    </plugin>
+
+  </model>
+</sdf>

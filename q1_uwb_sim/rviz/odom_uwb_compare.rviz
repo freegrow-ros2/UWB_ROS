@@ -1,0 +1,65 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Value: true
+      Cell Size: 1
+      Line Style:
+        Value: Lines
+      Color: 100; 100; 100
+
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Value: true
+      Show Arrows: false
+      Show Names: true
+      Frame Timeout: 15
+
+    - Class: rviz_default_plugins/RobotModel
+      Name: RobotModel
+      Value: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+
+    - Class: rviz_default_plugins/Path
+      Name: Odom Path
+      Value: true
+      Topic:
+        Value: /compare/odom_path
+      Color: 50; 220; 50
+      Line Style: Lines
+      Buffer Length: 1
+
+    - Class: rviz_default_plugins/Path
+      Name: UWB Path
+      Value: true
+      Topic:
+        Value: /compare/uwb_path
+      Color: 50; 100; 255
+      Line Style: Lines
+      Buffer Length: 1
+
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Compare Markers
+      Value: true
+      Topic:
+        Value: /compare/markers
+
+  Global Options:
+    Fixed Frame: odom
+    Frame Rate: 30
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: TopDownOrtho
+      Scale: 50
+      X: 0
+      Y: 0

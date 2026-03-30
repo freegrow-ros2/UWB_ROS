@@ -1,0 +1,39 @@
+# ── Crazyflie Swarm Simulator Parameters ──
+
+crazyflie_sim:
+  ros__parameters:
+    num_drones: 5
+
+    # Start positions (ground, before takeoff)
+    start_x: [-2.0, -1.0, 0.0, 1.0, 2.0]
+    start_y: [-2.0, -2.0, -2.0, -2.0, -2.0]
+
+    # Flight dynamics
+    max_velocity_xy: 0.5      # m/s horizontal
+    max_velocity_z: 0.3       # m/s vertical
+    position_kp: 1.5          # P-gain
+    reached_threshold: 0.05   # metres to consider target reached
+    sim_rate: 50.0            # Hz
+
+# ── UWB Drone Simulation Parameters ──
+
+uwb_drone_sim:
+  ros__parameters:
+    num_drones: 5
+
+    # Anchor positions [x, y, z] in metres (same as ground robot setup)
+    anchor0: [-4.5, -3.5, 2.0]   # red
+    anchor1: [ 4.5, -3.5, 2.0]   # green
+    anchor2: [ 4.5,  3.5, 2.0]   # blue
+    anchor3: [-4.5,  3.5, 2.0]   # yellow
+
+    # Gaussian range noise standard deviation (metres)
+    range_noise_std: 0.05
+
+    # Tag identity
+    tag_prefix: "DEV_TAG_"
+    pan_id: "0001"
+    gateway_id: "SIM_GW"
+
+    # Publish rate (Hz)
+    publish_rate: 10.0

@@ -1,0 +1,28 @@
+# ── Drone Follow-Me Parameters ──
+
+target_tag_sim:
+  ros__parameters:
+    tag_id: "HUMAN_01"
+    pan_id: "0001"
+    gateway_id: "SIM_GW"
+    mode: "circle"
+    radius: 2.5
+    center_x: 0.0
+    center_y: 0.0
+    speed: 0.3            # rad/s
+    publish_rate: 10.0
+
+drone_follow_me:
+  ros__parameters:
+    drone_id: 0
+    drone_tag_id: "DEV_TAG_00"
+    target_tag_id: "HUMAN_01"
+
+    follow_distance: 1.5    # metres from person
+    follow_height: 1.0      # metres above ground
+    distance_tolerance: 0.3  # tolerance band (metres)
+    max_speed: 0.4          # m/s
+
+    kp: 0.8                 # P-gain
+    qf_threshold: 30        # minimum quality factor
+    timeout_sec: 2.0        # seconds without tag → fail-safe

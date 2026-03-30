@@ -1,0 +1,8 @@
+q1_mqtt_bridge:
+  ros__parameters:
+    mqtt_broker_ip: "127.0.0.1"
+    mqtt_broker_port: 1883
+    mqtt_username: ""
+    mqtt_password: ""
+    mqtt_client_id: "q1_ros2_bridge"
+    project_id: ""

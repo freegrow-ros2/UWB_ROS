@@ -1,0 +1,80 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    # 바닥 그리드 (1m 간격)
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Value: true
+      Cell Size: 1
+      Plane Cell Count: 10
+      Line Style:
+        Value: Lines
+      Color: 100; 100; 100
+
+    # TF 프레임
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Value: true
+      Show Arrows: false
+      Show Names: true
+      Frame Timeout: 15
+
+    # 로봇 모델 (TB3)
+    - Class: rviz_default_plugins/RobotModel
+      Name: RobotModel
+      Value: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+
+    # Follow Me 마커 (타겟 위치, 거리 링, 상태 텍스트)
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Follow Me Markers
+      Value: true
+      Topic:
+        Value: /follow_me/markers
+
+    # 타겟(사람) 위치 포인트
+    - Class: rviz_default_plugins/PointStamped
+      Name: Target Point
+      Value: true
+      Topic:
+        Value: /q1/target/point
+      Color: 255; 255; 0
+      Radius: 0.15
+
+    # UWB 로봇 위치 포인트
+    - Class: rviz_default_plugins/PointStamped
+      Name: UWB Robot Point
+      Value: true
+      Topic:
+        Value: /q1/tag/point
+      Color: 0; 150; 255
+      Radius: 0.1
+
+    # LaserScan (TB3 LiDAR)
+    - Class: rviz_default_plugins/LaserScan
+      Name: LaserScan
+      Value: true
+      Topic:
+        Value: /scan
+      Size (m): 0.03
+      Color Transformer: FlatColor
+      Color: 255; 50; 50
+
+  Global Options:
+    Fixed Frame: odom
+    Frame Rate: 30
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: TopDownOrtho
+      Scale: 50
+      X: 0
+      Y: 0

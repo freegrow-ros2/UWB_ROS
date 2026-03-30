@@ -1,0 +1,98 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <model name="crazyflie">
+    <static>false</static>
+    <link name="body">
+      <gravity>false</gravity>
+      <inertial>
+        <mass>0.027</mass>
+        <inertia>
+          <ixx>1e-5</ixx><iyy>1e-5</iyy><izz>1e-5</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+
+      <!-- Central PCB -->
+      <visual name="pcb">
+        <geometry><box><size>0.03 0.03 0.005</size></box></geometry>
+        <material>
+          <ambient>0.1 0.1 0.1 1</ambient>
+          <diffuse>0.15 0.15 0.15 1</diffuse>
+        </material>
+      </visual>
+
+      <!-- Arm X -->
+      <visual name="arm_x">
+        <geometry><box><size>0.092 0.006 0.003</size></box></geometry>
+        <material>
+          <ambient>0.2 0.2 0.2 1</ambient>
+          <diffuse>0.3 0.3 0.3 1</diffuse>
+        </material>
+      </visual>
+
+      <!-- Arm Y -->
+      <visual name="arm_y">
+        <geometry><box><size>0.006 0.092 0.003</size></box></geometry>
+        <material>
+          <ambient>0.2 0.2 0.2 1</ambient>
+          <diffuse>0.3 0.3 0.3 1</diffuse>
+        </material>
+      </visual>
+
+      <!-- Motor 0 (front-left) -->
+      <visual name="motor_0">
+        <pose>0.039 0.039 0.005 0 0 0</pose>
+        <geometry><cylinder><radius>0.006</radius><length>0.008</length></cylinder></geometry>
+        <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse></material>
+      </visual>
+      <!-- Motor 1 (front-right) -->
+      <visual name="motor_1">
+        <pose>0.039 -0.039 0.005 0 0 0</pose>
+        <geometry><cylinder><radius>0.006</radius><length>0.008</length></cylinder></geometry>
+        <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse></material>
+      </visual>
+      <!-- Motor 2 (rear-left) -->
+      <visual name="motor_2">
+        <pose>-0.039 0.039 0.005 0 0 0</pose>
+        <geometry><cylinder><radius>0.006</radius><length>0.008</length></cylinder></geometry>
+        <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse></material>
+      </visual>
+      <!-- Motor 3 (rear-right) -->
+      <visual name="motor_3">
+        <pose>-0.039 -0.039 0.005 0 0 0</pose>
+        <geometry><cylinder><radius>0.006</radius><length>0.008</length></cylinder></geometry>
+        <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse></material>
+      </visual>
+
+      <!-- Propeller 0 -->
+      <visual name="prop_0">
+        <pose>0.039 0.039 0.011 0 0 0</pose>
+        <geometry><cylinder><radius>0.023</radius><length>0.001</length></cylinder></geometry>
+        <material><ambient>0.8 0.8 0.8 0.4</ambient><diffuse>0.9 0.9 0.9 0.4</diffuse></material>
+      </visual>
+      <!-- Propeller 1 -->
+      <visual name="prop_1">
+        <pose>0.039 -0.039 0.011 0 0 0</pose>
+        <geometry><cylinder><radius>0.023</radius><length>0.001</length></cylinder></geometry>
+        <material><ambient>0.8 0.8 0.8 0.4</ambient><diffuse>0.9 0.9 0.9 0.4</diffuse></material>
+      </visual>
+      <!-- Propeller 2 -->
+      <visual name="prop_2">
+        <pose>-0.039 0.039 0.011 0 0 0</pose>
+        <geometry><cylinder><radius>0.023</radius><length>0.001</length></cylinder></geometry>
+        <material><ambient>0.8 0.8 0.8 0.4</ambient><diffuse>0.9 0.9 0.9 0.4</diffuse></material>
+      </visual>
+      <!-- Propeller 3 -->
+      <visual name="prop_3">
+        <pose>-0.039 -0.039 0.011 0 0 0</pose>
+        <geometry><cylinder><radius>0.023</radius><length>0.001</length></cylinder></geometry>
+        <material><ambient>0.8 0.8 0.8 0.4</ambient><diffuse>0.9 0.9 0.9 0.4</diffuse></material>
+      </visual>
+
+      <!-- Simplified collision -->
+      <collision name="collision">
+        <geometry><box><size>0.092 0.092 0.03</size></box></geometry>
+      </collision>
+    </link>
+  </model>
+</sdf>

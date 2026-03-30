@@ -1,0 +1,6 @@
+uwb_extpos:
+  ros__parameters:
+    drone_name: "cf0"       # crazyflies.yaml의 로봇 이름과 일치해야 함
+    tag_id: ""              # 빈 문자열이면 첫 번째 태그 사용, 특정 태그 ID 지정 가능
+    min_quality: 30         # QF 30 이하 무시
+    use_gateway: false      # false: serial_tag_node(q1/tag/pose), true: mqtt_bridge(q1/tags)

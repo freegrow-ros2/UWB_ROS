@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+
+# ROS2 build
+build/
+install/
+log/
+
+# IDE
+.vscode/
+.idea/
+
+# Cache
+cf_cache/
+cache/
+
+# OS
+.DS_Store
+
+# Auto-generated docs (docx/pdf/generate scripts)
+*.docx
+*.pdf
+**/generate_docs.py
+**/generate_pdfs.py

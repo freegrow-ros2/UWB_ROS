@@ -1,0 +1,23 @@
+# ── Swarm Show Parameters ──
+
+swarm_show:
+  ros__parameters:
+    num_drones: 3
+    tag_prefix: "DEV_TAG_"
+    takeoff_height: 0.5       # UWB 태그 장착 → 낮은 고도
+
+    # Formation parameters (T/W=1.08 제한 반영)
+    formation_scale: 0.8      # 좁은 대형 (UWB 태그 무게 고려)
+    hold_time: 5.0
+    min_separation: 0.3       # 좁은 대형에 맞춤
+    reached_threshold: 0.5    # UWB 노이즈 + 제한 기동성
+
+    # Center position of formations
+    center_x: 0.0
+    center_y: 0.0
+
+    auto_start: true
+
+    # Formation sequence — available: line, circle, v_shape,
+    #   pentagon, cross, diamond, stacked
+    formations: ['line', 'circle', 'v_shape', 'cross']

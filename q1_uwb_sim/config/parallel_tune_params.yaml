@@ -1,0 +1,71 @@
+# ── 5대 병렬 튜닝 파라미터 ──
+# Bitcraze CF2.1 — Full Rigid Body Dynamics
+
+crazyflie_sim:
+  ros__parameters:
+    num_drones: 5
+    start_x: [-2.0, -1.0, 0.0, 1.0, 2.0]
+    start_y: [0.0, 0.0, 0.0, 0.0, 0.0]
+    sim_rate: 50.0
+    reached_threshold: 0.05
+    # CF2.1 강체 파라미터
+    mass: 0.0282
+    gravity: 9.81
+    Ixx: 1.6571710e-05
+    Iyy: 1.6655602e-05
+    Izz: 2.9261652e-05
+    arm_length: 0.031
+    kf: 1.28192e-08
+    km: 0.005964552
+    max_motor_w: 4791.0         # 0802-10000KV 30g/motor (T/W=3.6)
+    motor_tau: 0.02
+    rotor_drag: 8.06428e-05
+    drag_xy: 0.5
+    drag_z: 0.3
+    # 내장 컨트롤러
+    ctrl_kp_xy: 2.0
+    ctrl_kd_xy: 0.5
+    ctrl_kp_z: 15.0
+    ctrl_ki_z: 5.0
+    ctrl_kd_z: 20.0
+    ctrl_kp_att_rp: 0.5
+    ctrl_kd_att_rp: 0.1
+    ctrl_kp_att_y: 1.0
+    ctrl_kd_att_y: 0.5
+    # IMU
+    imu_accel_noise_std: 0.1
+    imu_gyro_noise_std: 0.01
+    imu_accel_bias: 0.02
+    imu_bias_drift: 0.0001
+    # UWB 태그 질량
+    extra_mass_ratio: 0.177
+
+uwb_drone_sim:
+  ros__parameters:
+    num_drones: 5
+    anchor0: [-4.5, -3.5, 2.0]
+    anchor1: [ 4.5, -3.5, 2.0]
+    anchor2: [ 4.5,  3.5, 2.0]
+    anchor3: [-4.5,  3.5, 2.0]
+    range_noise_std: 0.10
+    tag_prefix: "DEV_TAG_"
+    pan_id: "0001"
+    gateway_id: "SIM_GW"
+    publish_rate: 10.0
+
+parallel_tune:
+  ros__parameters:
+    mode: "pid"
+    takeoff_height: 0.5
+    hover_duration: 10.0
+    control_rate: 50.0
+    ekf_rate: 100.0
+    # 1차 최적값 (고정 기준)
+    # ── 최적값 (352세트 튜닝 결과) ──
+    ekf_q_pos: 0.022
+    ekf_q_vel: 0.22
+    ekf_r_uwb: 0.135
+    ekf_r_baro: 0.022
+    pid_kp: 1.000
+    pid_ki: 0.095
+    pid_kd: 0.395
