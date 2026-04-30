@@ -1,0 +1,14 @@
+tag_extpos:
+  ros__parameters:
+    # 태그 ID ↔ Crazyflie 이름 매핑 (병렬 배열, 길이 동일해야 함)
+    # 현재 운영: cf1(GR2F99) 단독 호버링/팔로우미. 나머지 드론은 매핑만 메모리에 보관.
+    tag_ids:
+      - "2F99"
+    cf_names:
+      - "cf1"
+
+    min_quality: 30          # QF 이하 무시
+    max_jump_m: 0.30         # 안전망: 리스너 필터 통과 후 이상치 최종 차단 (m)
+    use_uwb_z: false         # false면 Flow deck z 보존, true면 UWB z 주입
+    frame_id: "world"
+    rate_limit_hz: 30.0      # 0이면 listener 속도 그대로 발행

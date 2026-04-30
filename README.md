@@ -40,9 +40,10 @@ TurtleBot3 지상 로봇, Crazyflie 드론, Gazebo 시뮬레이션을 하나의 
 |--------|------|-----------|---------|
 | `q1_gateway_msgs` | UWB 커스텀 메시지 정의 (Tag, TagArray, Anchor 등) | ament_cmake | - |
 | `q1_gateway` | UWB 시리얼/MQTT 드라이버 (Developer Tag, Gateway) | ament_python | 3 |
-| `q1_crazyflie` | Crazyflie 드론 드라이버 + UWB 외부 위치 연동 | ament_python | 3 |
+| `q1_crazyflie` | Crazyflie 2.1 + Flow deck 드라이버, UWB extpos, Follow-Me, 군집, Bitcraze gz 어댑터 | ament_python | 7 |
 | `q1_turtlebot` | TurtleBot3 Burger UWB 측위, Follow-Me, Geofence | ament_python | 4 |
-| `q1_uwb_sim` | Gazebo 기반 UWB 시뮬레이션 (하드웨어 없이 테스트) | ament_python | 16 |
+| `q1_uwb_sim` | Gazebo Classic 기반 UWB 시뮬레이션 (자체 Python dynamics) | ament_python | 16 |
+| `ros_gz_crazyflie_*` | **(외부)** Bitcraze 공식 Gazebo Harmonic 통합 (3개 패키지) | ament_python | 1 |
 
 ---
 
@@ -295,10 +296,16 @@ sequenceDiagram
 
 ┌─ q1_crazyflie ────────────────────────────────────────────────────────┐
 │                                                                       │
-│  uwb_extpos_node ───── /poses         (NamedPoseArray)               │
-│  crazyflie_driver ──┬── /cfN/odom     (nav_msgs/Odometry)           │
-│                     └── TF: odom → cfN/base_link                     │
-│  [구독] /cfN/cmd_pos, /cfN/takeoff, /cfN/land                       │
+│  crazyflie_driver_node                                                │
+│    [Pub] /cfN/odom (Odometry), /cfN/battery (Float32), TF             │
+│    [Sub] /cfN/cmd_pos (Point), /cfN/takeoff (Float32), /cfN/land,     │
+│          /cfN/external_position (PointStamped), /emergency_stop       │
+│                                                                       │
+│  uwb_extpos_node          q1/tag/pose | q1/tags  →  /poses (NamedPoseArray) [Crazyswarm2 경로]
+│  tag_extpos_node          q1/tags     →  /cfN/external_position [경량 경로]
+│  drone_follow_me_node     q1/tags + /cfN/odom  →  /cfN/cmd_pos
+│  swarm_controller_node    q1/tags + /cfN/odom  →  /cfN/cmd_pos, /cfN/takeoff, /cfN/land
+│  pos_to_twist_node        /cfN/cmd_pos + odom  →  /cmd_vel (Bitcraze gz 어댑터)
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -332,17 +339,31 @@ UWB_ROS/
 │       ├── serial_tag.launch.py
 │       └── q1_gateway.launch.py
 │
-├── q1_crazyflie/                    # Crazyflie 드론 제어
+├── q1_crazyflie/                    # Crazyflie 2.1 + Flow deck 제어
 │   ├── q1_crazyflie/
-│   │   ├── crazyflie_driver_node.py # 드론 하드웨어 드라이버
-│   │   ├── uwb_extpos_node.py       # UWB→칼만필터 브릿지
-│   │   └── scan_node.py             # Crazyflie 스캐너
+│   │   ├── crazyflie_driver_node.py    # cflib 직접 드라이버 (Flow deck + EKF + high-level commander)
+│   │   ├── scan_node.py                # Crazyradio PA 스캐너
+│   │   ├── uwb_extpos_node.py          # Crazyswarm2 경로용 UWB → /poses 브릿지
+│   │   ├── tag_extpos_node.py          # 직접 cflib 경로용 q1/tags → /cfN/external_position
+│   │   ├── drone_follow_me_node.py     # 사람 태그 추종 (cmd_pos 발행)
+│   │   ├── swarm_controller_node.py    # 다중 드론 편대 (line/triangle/square/circle)
+│   │   └── pos_to_twist_node.py        # cmd_pos → cmd_vel 어댑터 (Bitcraze gz 스택용)
 │   ├── config/
-│   │   ├── crazyflie_params.yaml    # 드론 제어 파라미터
-│   │   └── uwb_extpos_params.yaml   # UWB 외부 위치 파라미터
+│   │   ├── crazyflie_params.yaml       # 드라이버 (Flow deck/EKF/안전영역)
+│   │   ├── crazyflies.yaml             # Crazyswarm2용 (Flow + UWB extpos 융합 의도)
+│   │   ├── uwb_extpos_params.yaml      # uwb_extpos 노드
+│   │   ├── tag_extpos_params.yaml      # tag_extpos 매핑 (드론 tag_id ↔ cf 이름)
+│   │   ├── drone_follow_me_params.yaml # 추종 거리/고도/안전영역
+│   │   └── swarm_params.yaml           # 편대/spacing/safe_distance/중심
+│   ├── scripts/
+│   │   ├── flow_hover_test.py          # cflib 단독 호버 스모크 테스트
+│   │   └── ...
 │   └── launch/
-│       ├── crazyflie.launch.py
-│       └── uwb_flight.launch.py
+│       ├── crazyflie.launch.py         # 드라이버 단독
+│       ├── uwb_flight.launch.py        # Crazyswarm2 + uwb_extpos
+│       ├── tag_extpos.launch.py        # tag_extpos 단독
+│       ├── drone_follow_me.launch.py   # listener + driver + tag_extpos + follow-me
+│       └── swarm.launch.py             # listener + driver + tag_extpos + swarm
 │
 ├── q1_turtlebot/                    # TurtleBot3 UWB 제어
 │   ├── q1_turtlebot/
@@ -397,7 +418,10 @@ UWB_ROS/
 
 - Ubuntu 22.04 LTS
 - ROS2 Humble Hawksbill
-- Gazebo Classic 11 (시뮬레이션 시)
+- **Gazebo Classic 11** — q1_uwb_sim의 자체 Python dynamics 시뮬레이션용
+- **Gazebo Harmonic 8.x** — Bitcraze 공식 모델 사용 시 (선택)
+- **cflib** — 실기 비행 시 필수
+- **Crazyradio PA** — 실기 비행 시 필수
 
 ### 빌드
 
@@ -406,22 +430,39 @@ UWB_ROS/
 cd ~/ros2_ws/src
 git clone https://github.com/SeongminJaden/UWB_ROS.git
 
-# 2. 시스템 의존성 설치
+# 2. 시스템 의존성 (공통)
 sudo apt install ros-humble-turtlebot3* ros-humble-gazebo-ros-pkgs
-pip3 install pyserial paho-mqtt numpy
+pip3 install pyserial paho-mqtt numpy cflib
 
-# 3. 메시지 패키지 먼저 빌드 (필수)
+# 3. (선택) Bitcraze 공식 Gazebo Harmonic 스택
+#    - Gazebo Harmonic
+sudo curl -fsSL https://packages.osrfoundation.org/gazebo.gpg | \
+  sudo gpg --dearmor -o /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] \
+  http://packages.osrfoundation.org/gazebo/ubuntu-stable jammy main" | \
+  sudo tee /etc/apt/sources.list.d/gazebo-stable.list
+sudo apt update && sudo apt install -y gz-harmonic ros-humble-ros-gzharmonic
+#    - Bitcraze 공식 Crazyflie 모델 + ros_gz_crazyflie
+mkdir -p ~/sim_ws && cd ~/sim_ws
+git clone https://github.com/bitcraze/crazyflie-simulation.git
+git clone https://github.com/knmcguire/ros_gz_crazyflie.git
+ln -s ~/sim_ws/ros_gz_crazyflie/ros_gz_crazyflie_bringup ~/ros2_ws/src/
+ln -s ~/sim_ws/ros_gz_crazyflie/ros_gz_crazyflie_control ~/ros2_ws/src/
+ln -s ~/sim_ws/ros_gz_crazyflie/ros_gz_crazyflie_gazebo  ~/ros2_ws/src/
+
+# 4. 메시지 패키지 먼저 빌드 (필수)
 cd ~/ros2_ws
 colcon build --packages-select q1_gateway_msgs
 source install/setup.bash
 
-# 4. 나머지 전체 빌드
+# 5. 나머지 전체 빌드
 colcon build
 source install/setup.bash
 
-# 5. 환경변수 설정
+# 6. 환경변수 설정
 echo 'export TURTLEBOT3_MODEL=burger' >> ~/.bashrc
 echo 'export ROS_DOMAIN_ID=30' >> ~/.bashrc
+echo 'export GZ_SIM_RESOURCE_PATH=~/sim_ws/crazyflie-simulation/simulator_files/gazebo' >> ~/.bashrc
 source ~/.bashrc
 ```
 
@@ -455,12 +496,147 @@ ros2 launch q1_gateway serial_tag.launch.py serial_port:=/dev/ttyUSB0
 ros2 launch q1_gateway q1_gateway.launch.py mqtt_broker_ip:=192.168.1.100
 ```
 
-### 3. Crazyflie 드론 비행
+### 3. Crazyflie 드론 비행 (실기, Crazyradio PA)
+
+전제: Crazyflie 2.1 + **Flow deck v2** + UWB 태그(`GR2F99` 등) 부착.
+펌웨어 EKF가 Flow deck로 위치를 추정하고, UWB 태그를 외부 위치로 융합합니다.
+
+#### 3-0. 사전 점검
 
 ```bash
-# UWB 위치 기반 자율 비행
-ros2 launch q1_crazyflie uwb_flight.launch.py
+# Crazyradio + 드론 스캔 (드론에 라디오 페어링 정상인지)
+python3 -c "import cflib.crtp; cflib.crtp.init_drivers(); \
+  print(cflib.crtp.scan_interfaces(0xE7E7E7E701))"
+
+# 리스너 단독 — 앵커 1회 + 태그 스트림 확인 (드론 없이 디버깅 가능)
+ros2 run q1_gateway serial_listener --ros-args \
+  -p serial_port:=/dev/ttyUSB0 \
+  -p 'known_tag_ids:=["2F99","008C","33A7","2572","1E52"]'
+# 다른 터미널:
+ros2 topic echo --once --qos-durability transient_local /q1/anchors
+ros2 topic echo /q1/tags
 ```
+
+#### 3-1. 호버링 모드 — `hover.launch.py` (cf1 단독, 1m)
+
+UWB extpos까지 받지만 사람 추종은 하지 않음. takeoff/cmd_pos/land로 수동 제어.
+
+```bash
+ros2 launch q1_crazyflie hover.launch.py serial_port:=/dev/ttyUSB0
+
+# 다른 터미널:
+ros2 topic pub --once /cf1/takeoff std_msgs/Float32 "data: 1.0"
+ros2 topic pub --once /cf1/cmd_pos geometry_msgs/Point "{x: 3.0, y: 3.5, z: 1.0}"
+ros2 topic pub --once /cf1/land    std_msgs/Empty {}
+```
+
+띄우는 노드: `q1_listener` + `crazyflie_driver`(cf1) + `tag_extpos`(2F99↔cf1).
+
+#### 3-2. 호버 + 사람 추종 모드 — `drone_follow_me.launch.py` (cf1, 1m, 타겟 GR1E52)
+
+호버 모드 + `drone_follow_me` 노드. 인적 태그 `GR1E52`를 자동 추종.
+
+```bash
+ros2 launch q1_crazyflie drone_follow_me.launch.py serial_port:=/dev/ttyUSB0
+
+# 다른 터미널:
+ros2 topic pub --once /cf1/takeoff std_msgs/Float32 "data: 1.0"
+# (GR1E52 태그가 움직이면 자동으로 1.5m 거리 유지하며 추종)
+ros2 topic echo /cf1/follow_status   # 상태 모니터
+ros2 topic pub --once /cf1/land std_msgs/Empty {}
+```
+
+#### 3-3. 군집 비행 모드 — `swarm.launch.py` (cf1~cf4, 0.6m, square 편대)
+
+```bash
+ros2 launch q1_crazyflie swarm.launch.py serial_port:=/dev/ttyUSB0
+
+ros2 topic pub --once /swarm/takeoff std_msgs/Empty {}
+ros2 topic pub --once /swarm/center  geometry_msgs/Point "{x: 3.0, y: 3.5, z: 0.0}"
+ros2 topic pub --once /swarm/land    std_msgs/Empty {}
+ros2 topic echo /swarm/status
+```
+
+#### 3-4. 모드 비교
+
+| 모드 | 런치 | 드론 | 고도 | 자동 추종 | config |
+|---|---|---|---|---|---|
+| 호버 | `hover.launch.py` | cf1 | 수동 (takeoff payload) | ❌ | `crazyflie_params.yaml`, `tag_extpos_params.yaml` |
+| 호버+추종 | `drone_follow_me.launch.py` | cf1 | 1.0 m (`follow_altitude`) | ✅ GR1E52 | + `drone_follow_me_params.yaml` |
+| 군집 | `swarm.launch.py` | cf1~cf4 | 0.6 m (`hover_altitude`) | 옵션 (`target_tag_id`) | `crazyflie_params_swarm.yaml`, `tag_extpos_params_swarm.yaml`, `swarm_params.yaml` |
+
+핵심 토픽:
+| 모드 | 입력 | 출력 |
+|---|---|---|
+| 호버 | `/cfN/takeoff`(Float32), `/cfN/cmd_pos`(Point), `/cfN/land`(Empty), `/cfN/external_position`(PointStamped) | `/cfN/odom`(Odometry), `/cfN/battery`(Float32), `/q1/anchors`(latched), `/q1/tags`(TagArray) |
+| 호버+추종 | + `q1/tags`(TagArray, `GR1E52`) | + `/cfN/follow_status`(String) |
+| 군집 | `/swarm/takeoff`, `/swarm/land`, `/swarm/center`(Point) | `/swarm/status`(String) |
+
+#### 3-5. 트러블슈팅
+
+| 증상 | 원인/해결 |
+|---|---|
+| `Serial connection failed` | `/dev/ttyUSB0` 권한 (`sudo chmod 666 …`) 또는 다른 노드 점유 (`fuser /dev/ttyUSB0`) |
+| `Failed to add Crazyflie at radio://...` | 드론 미페어링/배터리 → `python3 -c "import cflib.crtp; …"` 스캔으로 확인 |
+| `/cfN/odom` xy = 0, z만 변함 | UWB extpos 미수신 → `q1/tags`에 해당 ID 떠 있는지, `tag_extpos` 로그 확인 |
+| 미상 태그(예 `0E5F`)가 잡힘 | 런치파일의 `known_tag_ids`에서 차단됨. 새 태그 쓰려면 거기 추가 |
+| 군집에서 일부 드론만 ABORT | 배터리·라디오 채널 충돌. 4대 모두 펌웨어 동일·배터리 ≥ 3.8V 확인 |
+| 비상시 즉시 정지 | 각 `/cfN/land` publish, 또는 라디오 USB 뽑기 |
+
+#### 3-6. 빠른 점검 (ROS 없이)
+
+```bash
+python3 src/UWB_ROS/q1_crazyflie/scripts/flow_hover_test.py \
+  radio://0/80/2M/E7E7E7E701 1.0 5
+# 1m에서 5초 호버 후 자동 착륙 (라디오·Flow deck·EKF 헬스체크용)
+```
+
+### 3-bis. Crazyflie 시뮬레이션 — Bitcraze 공식 Gazebo Harmonic
+
+Bitcraze 공식 Crazyflie SDF 모델 + `ros_gz_crazyflie` 브릿지를 사용한 검증 환경.
+**호버링/위치비행/사람추종** 시나리오가 검증 완료.
+
+```bash
+# 0) 환경
+export GZ_SIM_RESOURCE_PATH=~/sim_ws/crazyflie-simulation/simulator_files/gazebo
+
+# 1) Gazebo Harmonic + 드론 + 브릿지 + control_services (한 번에)
+ros2 launch ros_gz_crazyflie_bringup crazyflie_simulation.launch.py
+# 시뮬이 paused로 떠 있으면:
+gz service -s /world/demo/control --reqtype gz.msgs.WorldControl --reptype gz.msgs.Boolean \
+  --timeout 2000 --req 'pause: false'
+
+# 2-A) 호버 — Bitcraze control_services가 cmd_vel을 가로채 자동 takeoff/land
+ros2 topic pub /cmd_vel geometry_msgs/Twist "{linear: {z: 0.5}}" --rate 5    # 이륙
+ros2 topic pub /cmd_vel geometry_msgs/Twist "{}" --rate 5                    # 호버 유지
+ros2 topic pub /cmd_vel geometry_msgs/Twist "{linear: {z: -0.5}}" --rate 5   # 착륙
+
+# 2-B) 위치비행 — pos_to_twist 어댑터로 cmd_pos를 cmd_vel로 변환
+ros2 run q1_crazyflie pos_to_twist --ros-args \
+  -p pos_topic:=/cf0/cmd_pos -p odom_topic:=/crazyflie/odom -p vel_topic:=/cmd_vel
+ros2 topic pub --once /cf0/cmd_pos geometry_msgs/Point "{x: 1.0, y: 0.0, z: 0.7}"
+ros2 topic pub --once /cf0/cmd_pos geometry_msgs/Point "{x: -1.0, y: 1.0, z: 0.6}"
+
+# 2-C) 사람 추종 — target_tag_sim(가상 사람) + drone_follow_me + pos_to_twist
+ros2 run q1_uwb_sim target_tag_sim --ros-args \
+  -p radius:=2.0 -p tag_id:=HUMAN_01 -p speed:=0.15
+ros2 run q1_crazyflie drone_follow_me --ros-args \
+  -p drone_name:=cf0 -p target_tag_id:=HUMAN_01 \
+  -p follow_distance:=1.5 -p follow_altitude:=0.7 \
+  -r /cf0/odom:=/crazyflie/odom
+ros2 run q1_crazyflie pos_to_twist --ros-args \
+  -p pos_topic:=/cf0/cmd_pos -p odom_topic:=/crazyflie/odom -p vel_topic:=/cmd_vel
+
+# (군집은 ros_gz_crazyflie가 단일 드론 전제이므로 별도 작업 필요.
+#  4대 동시 시뮬은 q1_uwb_sim의 자체 dynamics 경로로 가능 — 아래 4번 항목)
+```
+
+검증 결과 요약:
+| 시나리오 | 결과 |
+|---|---|
+| 호버링 | ✅ takeoff → 호버 z=2.33m 유지 → land(z≈0) |
+| 위치비행 | ✅ 목표 (1,0,1) → 실측 (0.96, 0.008, 0.96), 오차 ~5cm |
+| 사람 추종 | ✅ 사람 원형 이동(반경 2m) 시 거리 1.67~1.70m 유지, z=0.69m |
 
 ### 4. Gazebo 시뮬레이션 (하드웨어 불필요)
 
@@ -511,17 +687,26 @@ ros2 launch q1_uwb_sim swarm_show.launch.py
 | `mode` | `lep` | lep(위치만) / lec(위치+앵커 거리) |
 | `frame_id` | `uwb_link` | TF 프레임 |
 
-### q1_crazyflie (드론)
+### q1_crazyflie (드론 — Flow deck + EKF + 자체 cflib 드라이버)
 
-| 파라미터 | 값 | 설명 |
-|----------|-----|------|
-| `uris` | `radio://0/80/2M` | Crazyflie Radio URI |
-| `max_velocity_xy` | `0.5 m/s` | XY 최대 속도 |
-| `max_velocity_z` | `0.3 m/s` | Z 최대 속도 |
-| `hover_thrust` | `39000` | 호버링 추력 |
-| `min_quality` | `30` | UWB QF 임계값 |
-| `alpha` | `0.3` | 저역 통과 필터 (0~1) |
-| `low_battery_voltage` | `3.3V` | 배터리 경고 임계값 |
+| 파라미터 (yaml) | 기본값 | 설명 |
+|---|---|---|
+| `crazyflie_params.uris` | `[radio://0/80/2M/E7E7E7E701]` | Crazyflie Radio URI 배열 (멀티드론 지원) |
+| `crazyflie_params.require_flow_deck` | `true` | Flow deck 미감지 시 비행 거부 |
+| `crazyflie_params.default_takeoff_height` | `0.4` | takeoff 명령에 0이 들어오면 사용할 기본 고도 (m) |
+| `crazyflie_params.max_velocity_xy / z` | `0.3 / 0.2` | go_to 이동 시간 산출용 (m/s) |
+| `crazyflie_params.boundary_x / y` (`[min, max]`) | `[0.3, 6.1] / [0.3, 6.0]` | UWB 월드 절대 좌표 클램프. 앵커 박스(6.44 × 6.29 m)에 0.3 m 여유 |
+| `crazyflie_params.boundary_z_max` | `1.5` | 최대 고도 (m), 바닥은 0.1 m 하드코딩 |
+| `crazyflie_params.low_battery_voltage` | `3.3` | 이하 자동 착륙 (V) |
+| `tag_extpos_params.tag_ids ↔ cf_names` | `[2F99] ↔ [cf1]` (단일) / 4쌍 (군집) | 드론 UWB 태그 4-hex ID ↔ ROS cf 이름 매핑. 시리얼은 `GR` 접두사 없이 4-hex만 출력 |
+| `tag_extpos_params.use_uwb_z` | `false` | false면 Flow deck z 보존, true면 UWB z 주입 |
+| `drone_follow_me_params.target_tag_id` | `1E52` | 사람 태그 ID |
+| `drone_follow_me_params.follow_distance` | `1.5` | 사람으로부터 유지 거리 (m) |
+| `drone_follow_me_params.follow_altitude` | `0.7` | 비행 고도 (m) |
+| `swarm_params.formation` | `square` | line / triangle / square / circle |
+| `swarm_params.formation_spacing` | `0.8` | 인접 드론 거리 (m) |
+| `swarm_params.safe_distance` | `0.5` | 위반 시 명령 abort (m) |
+| `swarm_params.target_tag_id` | `""` | 비어있으면 fixed_center, 채우면 태그 추종 |
 
 ### q1_uwb_sim (시뮬레이션)
 

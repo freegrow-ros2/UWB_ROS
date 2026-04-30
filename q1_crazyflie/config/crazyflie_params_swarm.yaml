@@ -1,0 +1,33 @@
+crazyflie_driver:
+  ros__parameters:
+    # --- Radio (군집모드: 4대 전부) ---
+    uris:
+      - "radio://0/80/2M/E7E7E7E701"
+      - "radio://0/80/2M/E7E7E7E702"
+      - "radio://0/80/2M/E7E7E7E703"
+      - "radio://0/80/2M/E7E7E7E704"
+    # uris와 1:1 매칭 — swarm_params.yaml/tag_extpos_params_swarm.yaml의 이름과 동일해야 함.
+    cf_names:
+      - "cf1"
+      - "cf2"
+      - "cf3"
+      - "cf4"
+
+    # --- Flow deck ---
+    require_flow_deck: true
+
+    # --- Flight dynamics (high-level commander) ---
+    default_takeoff_height: 0.4
+    max_velocity_xy: 0.3
+    max_velocity_z: 0.2
+
+    # --- Safety ---
+    # 앵커 박스(현 환경: 6.44 × 6.29 m) 안쪽 0.3m 여유. UWB 월드 절대 좌표 [min, max].
+    boundary_x: [0.3, 6.1]
+    boundary_y: [0.3, 6.0]
+    boundary_z_max: 1.5
+    emergency_stop_enabled: true
+    low_battery_voltage: 3.3
+
+    # --- Control loop ---
+    control_rate: 20.0

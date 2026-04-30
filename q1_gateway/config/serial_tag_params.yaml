@@ -6,3 +6,6 @@ q1_serial_tag:
     frame_id: "uwb_link"
     update_rate_normal: 1         # x100ms (1=100ms)
     update_rate_static: 10        # x100ms (10=1000ms)
+    device_type: "listener"       # "tag" or "listener"
+    lpf_alpha: 1.0                # 디버그: 필터 OFF (raw 값 그대로) — 동작 확인 후 0.3~0.5로
+    outlier_m: 0.5                # 이상치 제거 임계 (m), 0이면 비활성

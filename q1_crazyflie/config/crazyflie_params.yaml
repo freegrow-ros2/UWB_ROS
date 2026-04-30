@@ -2,31 +2,31 @@ crazyflie_driver:
   ros__parameters:
     # --- Radio ---
     uris:
-      - "radio://0/80/2M"
-    # uris 예시 (멀티 드론):
-    #   - "radio://0/80/2M/E7E7E7E701"
-    #   - "radio://0/80/2M/E7E7E7E702"
-    #   - "radio://0/90/2M/E7E7E7E703"
+      - "radio://0/80/2M/E7E7E7E701"
+    # uris와 1:1 매칭. ROS 네임스페이스(/cf1/...)와 일치해야 함.
+    cf_names:
+      - "cf1"
 
-    # --- Flight dynamics ---
-    max_velocity_xy: 0.5        # m/s
-    max_velocity_z: 0.3         # m/s
-    reached_threshold: 0.05     # m - 목표 도달 판정 거리
+    # --- Flow deck ---
+    require_flow_deck: true     # true면 Flow deck 미감지 시 비행 거부
+
+    # --- Flight dynamics (high-level commander) ---
+    default_takeoff_height: 0.4 # 이륙 명령에 0이 들어오면 사용할 기본 고도 (m)
+    max_velocity_xy: 0.3        # m/s — go_to 이동 시간 산출용
+    max_velocity_z: 0.2         # m/s
 
     # --- Safety ---
-    boundary_x: 2.0             # ±X 비행 제한 (m)
-    boundary_y: 2.0             # ±Y 비행 제한 (m)
-    boundary_z_max: 2.0         # 최대 고도 (m)
+    # 앵커 박스(현 환경: 6.44 × 6.29 m) 안쪽 0.3m 여유. UWB 월드 절대 좌표 [min, max].
+    boundary_x: [0.3, 6.1]
+    boundary_y: [0.3, 6.0]
+    boundary_z_max: 1.5         # 최대 고도 (m)
     emergency_stop_enabled: true
+    low_battery_voltage: 3.3    # V — 이하 자동 착륙
 
-    # --- Thrust (raw 모드) ---
-    hover_thrust: 39000         # 호버링 thrust (CF2.1 기본 ~38000-40000)
-    max_thrust: 50000           # 이륙 ramp 최대값
-    thrust_ramp_step: 1500      # 이륙 시 thrust 증가 단계
+    # UWB 외부 위치를 EKF에 주입할지 여부.
+    # false (권장): Flow deck만으로 호버 — 안정적, 단 odom은 로컬 프레임
+    # true: UWB 융합 — 절대 좌표 추적 가능, 단 UWB 노이즈로 호버 발산 위험
+    enable_extpos: false
 
     # --- Control loop ---
-    control_rate: 20.0          # Hz
-
-    # --- Logging ---
-    enable_battery_log: true
-    low_battery_voltage: 3.3    # V - 저전압 경고 임계치
+    control_rate: 20.0          # Hz — odom/TF 발행 주기

@@ -27,6 +27,10 @@ setup(
             'crazyflie_driver = q1_crazyflie.crazyflie_driver_node:main',
             'crazyflie_scan = q1_crazyflie.scan_node:main',
             'uwb_extpos = q1_crazyflie.uwb_extpos_node:main',
+            'tag_extpos = q1_crazyflie.tag_extpos_node:main',
+            'drone_follow_me = q1_crazyflie.drone_follow_me_node:main',
+            'swarm_controller = q1_crazyflie.swarm_controller_node:main',
+            'pos_to_twist = q1_crazyflie.pos_to_twist_node:main',
         ],
     },
 )

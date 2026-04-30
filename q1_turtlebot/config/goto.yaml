@@ -1,0 +1,14 @@
+goto_node:
+  ros__parameters:
+    serial_port: "/dev/ttyUSB0"
+    baud_rate: 115200
+    # follow_me와 동일. LISTENER 모드면 이 ID로 필터, TAG 모드면 무시.
+    robot_tag_id: "25A0"
+    goal_tolerance: 0.15            # m, 목표 도달 판정 거리
+    max_speed: 0.15                 # m/s
+    max_angular: 1.5                # rad/s
+    kp_linear: 0.5
+    kp_angular: 1.5
+    qf_threshold: 30
+    uwb_timeout_sec: 2.0
+    rotate_only_threshold_deg: 30.0  # 이 이상 각도 차이면 제자리 회전

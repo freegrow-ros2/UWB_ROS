@@ -1,0 +1,10 @@
+q1_listener:
+  ros__parameters:
+    known_tag_ids:
+      - "2F99"
+      - "008C"
+      - "33A7"
+      - "2572"
+      - "1E52"
+    lpf_alpha: 0.3      # 적당한 스무딩 (호버에는 안 쓰니까 강하게 안 해도 됨)
+    outlier_m: 0.5      # 이상치 제거 (m), 0이면 비활성

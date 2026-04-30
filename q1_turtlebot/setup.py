@@ -26,6 +26,7 @@ setup(
             'follow_me = q1_turtlebot.follow_me_node:main',
             'geofence = q1_turtlebot.geofence_node:main',
             'uwb_listener = q1_turtlebot.uwb_listener_node:main',
+            'goto = q1_turtlebot.goto_node:main',
         ],
     },
 )

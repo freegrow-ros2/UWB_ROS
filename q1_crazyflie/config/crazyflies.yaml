@@ -1,23 +1,28 @@
 fileversion: 3
 
+# Flow deck v2 + (장차) UWB 외부 위치 융합 구성.
+#   - Flow deck은 펌웨어가 자동 감지 → EKF에 velocity/height 측정값 주입
+#   - 외부 위치는 uwb_extpos 노드 → /poses 토픽 → Crazyswarm2 → cf.extpos
+#   - UWB 미연결 상태에서도 Flow deck만으로 takeoff/hover/go_to 가능
+
 robots:
-  cf1:  # 드론1
+  cf1:
     enabled: true
     uri: radio://0/80/2M/E7E7E7E701
     initial_position: [0.0, 0.0, 0.0]
     type: cf21
-  cf2:  # 드론2
-    enabled: true
+  cf2:
+    enabled: false
     uri: radio://0/80/2M/E7E7E7E702
     initial_position: [0.5, 0.0, 0.0]
     type: cf21
-  cf3:  # 드론3
-    enabled: true
+  cf3:
+    enabled: false
     uri: radio://0/80/2M/E7E7E7E703
     initial_position: [1.0, 0.0, 0.0]
     type: cf21
-  cf4:  # 드론4
-    enabled: true
+  cf4:
+    enabled: false
     uri: radio://0/80/2M/E7E7E7E704
     initial_position: [1.5, 0.0, 0.0]
     type: cf21
@@ -45,11 +50,18 @@ all:
     commander:
       enHighLevel: 1
     stabilizer:
-      estimator: 2  # kalman
-      controller: 1  # 1: PID (덜 공격적), 2: mellinger
+      estimator: 2     # 2 = Kalman EKF (Flow deck 사용 필수)
+      controller: 1    # 1 = PID (Flow deck 환경에서 안정적), 2 = Mellinger
     locSrv:
-      extPosStdDev: 1.0     # UWB 영향 최소화 (호버링 안정성 우선)
+      # extPosStdDev: 외부 위치(UWB)의 가정 표준편차 [m].
+      #   - 너무 크면 UWB가 EKF에 거의 영향 없음 (Flow deck만 사용)
+      #   - 너무 작으면 UWB 노이즈가 EKF를 흔들어 호버 떨림
+      #   - UWB 미장착 시: 값 무관 (extpos가 안 들어옴)
+      #   - UWB 장착 후 시작점: 0.25 (≈ UWB 25cm 잡음 + 드리프트 보정)
+      extPosStdDev: 0.25
       extQuatStdDev: 0.5e-1
+    # Flow deck v2는 자동 감지됩니다 (deck.bcFlow2).
+    # 별도의 활성화 파라미터 불필요.
   reference_frame: "world"
   broadcasts:
     num_repeats: 15

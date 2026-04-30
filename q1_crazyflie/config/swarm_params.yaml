@@ -1,0 +1,33 @@
+swarm_controller:
+  ros__parameters:
+    drones:
+      - "cf1"
+      - "cf2"
+      - "cf3"
+      - "cf4"
+
+    # 편대 형태: line / triangle / square / circle
+    formation: "square"
+    formation_spacing: 0.8       # m, 인접 드론 간 거리
+    safe_distance: 0.5            # m, 최소 허용 인접 거리 (위반 시 명령 abort)
+
+    hover_altitude: 0.6           # m
+    update_rate: 5.0               # Hz
+    takeoff_stagger_sec: 1.0      # 시퀀스 이륙 간격
+    command_dead_band: 0.10       # m, 위치 변화 이내면 cmd 재발행 안 함
+
+    # 편대 중심 결정:
+    #   - target_tag_id가 비어 있으면 fixed_center 사용
+    #   - 비어있지 않으면 해당 태그(예: 사람)를 중심으로 추종
+    target_tag_id: ""             # 예: "1E52"
+    fixed_center: [3.0, 3.5]      # m, Q1 월드 좌표
+
+    min_quality: 30
+    max_jump_m: 0.5
+    target_timeout_sec: 2.0
+
+    # 앵커 박스(6.44 × 6.29 m) 안쪽 — driver의 boundary와 일치 권장
+    safe_zone_x: [0.3, 6.1]
+    safe_zone_y: [0.3, 6.0]
+
+    auto_arm: true

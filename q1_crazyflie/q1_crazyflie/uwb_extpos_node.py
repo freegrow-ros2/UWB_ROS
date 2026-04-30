@@ -41,7 +41,9 @@ class UwbExtposNode(Node):
         self.declare_parameter('use_gateway', False)  # True면 q1/tags(TagArray) 사용
 
         self.declare_parameter('alpha', 0.3)  # 저역통과 필터 (0~1, 낮을수록 스무딩 강함)
-        self.declare_parameter('use_uwb_z', False)  # False면 z=0 고정 (바로미터 사용)
+        # Flow deck v2가 ToF로 z를 측정하므로 기본값은 False (UWB z 무시).
+        # UWB 앵커 z 측량이 정확하고 천장 근처까지 비행해야 한다면 True로.
+        self.declare_parameter('use_uwb_z', False)
         self.declare_parameter('uwb_timeout', 1.0)  # UWB 데이터 타임아웃 (초)
 
         self.drone_name = self.get_parameter('drone_name').value
@@ -130,7 +132,9 @@ class UwbExtposNode(Node):
 
     def _publish_pose(self, x: float, y: float, z: float):
         """저역통과 필터 적용 후 /poses에 발행."""
-        # z축: UWB 사용 안 하면 0 고정 (바로미터가 고도 담당)
+        # z축: UWB 사용 안 하면 0 고정 (Flow deck ToF가 고도 담당).
+        # crazyswarm2의 extPosStdDev로 가중되며, z=0이라도 EKF는
+        # Flow deck 측정값을 우선 신뢰합니다.
         if not self.use_uwb_z:
             z = 0.0
 

@@ -1,0 +1,19 @@
+drone_follow_me:
+  ros__parameters:
+    drone_name: "cf1"
+    target_tag_id: "1E52"      # 사람 태그 ID (turtlebot follow_me와 동일)
+
+    follow_distance: 0.5        # m, 사람으로부터 유지 거리
+    hold_band: 0.10             # m, 거리 오차 이내면 cmd 미발행 (떨림 방지)
+    follow_altitude: 0.5        # m, 비행 고도
+
+    update_rate: 5.0             # Hz
+    min_quality: 30
+    max_jump_m: 0.5
+    timeout_sec: 2.0             # 사람 태그 끊김 → hover
+
+    # 비행 안전 영역 (UWB 월드, 앵커 박스 6.44×6.29m 안쪽)
+    safe_zone_x: [0.3, 6.1]
+    safe_zone_y: [0.3, 6.0]
+
+    min_takeoff_altitude: 0.15  # 이보다 낮으면 추종 안 함 (이륙 전)
