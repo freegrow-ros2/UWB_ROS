@@ -1,0 +1,419 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "World"
+{
+    def DistantLight "sun"
+    {
+        float inputs:angle = 0.53
+        float inputs:intensity = 2000
+        float3 xformOp:rotateXYZ = (-55, 0, 25)
+        uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
+    }
+
+    def DomeLight "sky"
+    {
+        float inputs:intensity = 400
+    }
+
+    def Xform "env"
+    {
+        def Cube "ground" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            color3f[] primvars:displayColor = [(0.8, 0.8, 0.8)]
+            double size = 1
+            float3 xformOp:scale = (100, 100, 0.02)
+            double3 xformOp:translate = (0, 0, -0.01)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Cube "floor" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            rel material:binding = </World/Looks/floor>
+            color3f[] primvars:displayColor = [(0.88, 0.88, 0.83)]
+            double size = 1
+            float3 xformOp:scale = (7.04, 6.89, 0.02)
+            double3 xformOp:translate = (0, 0, 0.01)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Cube "wall_north" (
+            prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+        )
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            rel material:binding = </World/Looks/wall>
+            color3f[] primvars:displayColor = [(0.92, 0.92, 0.92)]
+            double size = 1
+            float3 xformOp:scale = (7.04, 0.15, 4)
+            double3 xformOp:translate = (0, 3.52, 2)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Cube "wall_south" (
+            prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+        )
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            rel material:binding = </World/Looks/wall>
+            color3f[] primvars:displayColor = [(0.92, 0.92, 0.92)]
+            double size = 1
+            float3 xformOp:scale = (7.04, 0.15, 4)
+            double3 xformOp:translate = (0, -3.52, 2)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Cube "wall_east" (
+            prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+        )
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            rel material:binding = </World/Looks/wall>
+            color3f[] primvars:displayColor = [(0.92, 0.92, 0.92)]
+            double size = 1
+            float3 xformOp:scale = (0.15, 6.89, 4)
+            double3 xformOp:translate = (3.595, 0, 2)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Cube "wall_west" (
+            prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+        )
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            rel material:binding = </World/Looks/wall>
+            color3f[] primvars:displayColor = [(0.92, 0.92, 0.92)]
+            double size = 1
+            float3 xformOp:scale = (0.15, 6.89, 4)
+            double3 xformOp:translate = (-3.595, 0, 2)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+    }
+
+    def Scope "Looks"
+    {
+        def Material "floor"
+        {
+            token outputs:surface.connect = </World/Looks/floor/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.88, 0.88, 0.83)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "wall"
+        {
+            token outputs:surface.connect = </World/Looks/wall/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.92, 0.92, 0.92)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "anchor_DC08_red"
+        {
+            token outputs:surface.connect = </World/Looks/anchor_DC08_red/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (1, 0, 0)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "anchor_109F_green"
+        {
+            token outputs:surface.connect = </World/Looks/anchor_109F_green/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0, 1, 0)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "anchor_4B24_yellow"
+        {
+            token outputs:surface.connect = </World/Looks/anchor_4B24_yellow/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (1, 1, 0)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "anchor_568C_blue"
+        {
+            token outputs:surface.connect = </World/Looks/anchor_568C_blue/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0, 0, 1)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "pad_0"
+        {
+            token outputs:surface.connect = </World/Looks/pad_0/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.9, 0.2, 0.2)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "pad_1"
+        {
+            token outputs:surface.connect = </World/Looks/pad_1/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.2, 0.9, 0.2)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "pad_2"
+        {
+            token outputs:surface.connect = </World/Looks/pad_2/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.2, 0.2, 0.9)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "pad_3"
+        {
+            token outputs:surface.connect = </World/Looks/pad_3/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.9, 0.6, 0)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "pad_4"
+        {
+            token outputs:surface.connect = </World/Looks/pad_4/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.7, 0, 0.7)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+    }
+
+    def Xform "anchors"
+    {
+        def Sphere "anchor_DC08_red" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            float3[] extent = [(-0.08, -0.08, -0.08), (0.08, 0.08, 0.08)]
+            rel material:binding = </World/Looks/anchor_DC08_red>
+            color3f[] primvars:displayColor = [(1, 0, 0)]
+            double radius = 0.08
+            double3 xformOp:translate = (-3.22, -3.145, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Sphere "anchor_109F_green" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            float3[] extent = [(-0.08, -0.08, -0.08), (0.08, 0.08, 0.08)]
+            rel material:binding = </World/Looks/anchor_109F_green>
+            color3f[] primvars:displayColor = [(0, 1, 0)]
+            double radius = 0.08
+            double3 xformOp:translate = (3.22, -3.145, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Sphere "anchor_4B24_yellow" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            float3[] extent = [(-0.08, -0.08, -0.08), (0.08, 0.08, 0.08)]
+            rel material:binding = </World/Looks/anchor_4B24_yellow>
+            color3f[] primvars:displayColor = [(1, 1, 0)]
+            double radius = 0.08
+            double3 xformOp:translate = (-3.22, 3.145, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Sphere "anchor_568C_blue" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            float3[] extent = [(-0.08, -0.08, -0.08), (0.08, 0.08, 0.08)]
+            rel material:binding = </World/Looks/anchor_568C_blue>
+            color3f[] primvars:displayColor = [(0, 0, 1)]
+            double radius = 0.08
+            double3 xformOp:translate = (3.22, 3.145, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def Xform "pads"
+    {
+        def Cylinder "pad_0" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Z"
+            float3[] extent = [(-0.12, -0.12, -0.0025), (0.12, 0.12, 0.0025)]
+            double height = 0.005
+            rel material:binding = </World/Looks/pad_0>
+            color3f[] primvars:displayColor = [(0.9, 0.2, 0.2)]
+            double radius = 0.12
+            double3 xformOp:translate = (-2, -2, 0.025)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "pad_1" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Z"
+            float3[] extent = [(-0.12, -0.12, -0.0025), (0.12, 0.12, 0.0025)]
+            double height = 0.005
+            rel material:binding = </World/Looks/pad_1>
+            color3f[] primvars:displayColor = [(0.2, 0.9, 0.2)]
+            double radius = 0.12
+            double3 xformOp:translate = (-1, -2, 0.025)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "pad_2" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Z"
+            float3[] extent = [(-0.12, -0.12, -0.0025), (0.12, 0.12, 0.0025)]
+            double height = 0.005
+            rel material:binding = </World/Looks/pad_2>
+            color3f[] primvars:displayColor = [(0.2, 0.2, 0.9)]
+            double radius = 0.12
+            double3 xformOp:translate = (0, -2, 0.025)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "pad_3" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Z"
+            float3[] extent = [(-0.12, -0.12, -0.0025), (0.12, 0.12, 0.0025)]
+            double height = 0.005
+            rel material:binding = </World/Looks/pad_3>
+            color3f[] primvars:displayColor = [(0.9, 0.6, 0)]
+            double radius = 0.12
+            double3 xformOp:translate = (1, -2, 0.025)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "pad_4" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Z"
+            float3[] extent = [(-0.12, -0.12, -0.0025), (0.12, 0.12, 0.0025)]
+            double height = 0.005
+            rel material:binding = </World/Looks/pad_4>
+            color3f[] primvars:displayColor = [(0.7, 0, 0.7)]
+            double radius = 0.12
+            double3 xformOp:translate = (2, -2, 0.025)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def Xform "swarm"
+    {
+        def Xform "cf1" (
+            prepend references = @./crazyflie.usda@
+        )
+        {
+            double3 xformOp:translate = (-2, -2, 0.05)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Xform "cf2" (
+            prepend references = @./crazyflie.usda@
+        )
+        {
+            double3 xformOp:translate = (-1, -2, 0.05)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Xform "cf3" (
+            prepend references = @./crazyflie.usda@
+        )
+        {
+            double3 xformOp:translate = (0, -2, 0.05)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Xform "cf4" (
+            prepend references = @./crazyflie.usda@
+        )
+        {
+            double3 xformOp:translate = (1, -2, 0.05)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+}
+

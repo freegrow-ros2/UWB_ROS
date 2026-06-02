@@ -1,0 +1,238 @@
+#usda 1.0
+(
+    defaultPrim = "crazyflie"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "crazyflie" (
+    prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+)
+{
+    float3 physics:diagonalInertia = (0.00001, 0.00001, 0.00001)
+    bool physics:kinematicEnabled = 1
+    float physics:mass = 0.027
+
+    def Scope "Looks"
+    {
+        def Material "pcb"
+        {
+            token outputs:surface.connect = </crazyflie/Looks/pcb/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.15, 0.15, 0.15)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "arm"
+        {
+            token outputs:surface.connect = </crazyflie/Looks/arm/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.3, 0.3, 0.3)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "motor"
+        {
+            token outputs:surface.connect = </crazyflie/Looks/motor/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.4, 0.4, 0.4)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "prop"
+        {
+            token outputs:surface.connect = </crazyflie/Looks/prop/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.9, 0.9, 0.9)
+                float inputs:metallic = 0
+                float inputs:opacity = 0.4
+                float inputs:roughness = 0.6
+                token outputs:surface
+            }
+        }
+    }
+
+    def Scope "visuals"
+    {
+        def Cube "pcb" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            rel material:binding = </crazyflie/Looks/pcb>
+            color3f[] primvars:displayColor = [(0.15, 0.15, 0.15)]
+            double size = 1
+            float3 xformOp:scale = (0.03, 0.03, 0.005)
+            uniform token[] xformOpOrder = ["xformOp:scale"]
+        }
+
+        def Cube "arm_x" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            rel material:binding = </crazyflie/Looks/arm>
+            color3f[] primvars:displayColor = [(0.3, 0.3, 0.3)]
+            double size = 1
+            float3 xformOp:scale = (0.092, 0.006, 0.003)
+            uniform token[] xformOpOrder = ["xformOp:scale"]
+        }
+
+        def Cube "arm_y" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            rel material:binding = </crazyflie/Looks/arm>
+            color3f[] primvars:displayColor = [(0.3, 0.3, 0.3)]
+            double size = 1
+            float3 xformOp:scale = (0.006, 0.092, 0.003)
+            uniform token[] xformOpOrder = ["xformOp:scale"]
+        }
+
+        def Cylinder "motor_0" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Z"
+            float3[] extent = [(-0.006, -0.006, -0.004), (0.006, 0.006, 0.004)]
+            double height = 0.008
+            rel material:binding = </crazyflie/Looks/motor>
+            color3f[] primvars:displayColor = [(0.4, 0.4, 0.4)]
+            double radius = 0.006
+            double3 xformOp:translate = (0.039, 0.039, 0.005)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "prop_0" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Z"
+            float3[] extent = [(-0.023, -0.023, -0.0005), (0.023, 0.023, 0.0005)]
+            double height = 0.001
+            rel material:binding = </crazyflie/Looks/prop>
+            color3f[] primvars:displayColor = [(0.9, 0.9, 0.9)]
+            double radius = 0.023
+            double3 xformOp:translate = (0.039, 0.039, 0.011)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "motor_1" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Z"
+            float3[] extent = [(-0.006, -0.006, -0.004), (0.006, 0.006, 0.004)]
+            double height = 0.008
+            rel material:binding = </crazyflie/Looks/motor>
+            color3f[] primvars:displayColor = [(0.4, 0.4, 0.4)]
+            double radius = 0.006
+            double3 xformOp:translate = (0.039, -0.039, 0.005)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "prop_1" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Z"
+            float3[] extent = [(-0.023, -0.023, -0.0005), (0.023, 0.023, 0.0005)]
+            double height = 0.001
+            rel material:binding = </crazyflie/Looks/prop>
+            color3f[] primvars:displayColor = [(0.9, 0.9, 0.9)]
+            double radius = 0.023
+            double3 xformOp:translate = (0.039, -0.039, 0.011)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "motor_2" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Z"
+            float3[] extent = [(-0.006, -0.006, -0.004), (0.006, 0.006, 0.004)]
+            double height = 0.008
+            rel material:binding = </crazyflie/Looks/motor>
+            color3f[] primvars:displayColor = [(0.4, 0.4, 0.4)]
+            double radius = 0.006
+            double3 xformOp:translate = (-0.039, 0.039, 0.005)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "prop_2" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Z"
+            float3[] extent = [(-0.023, -0.023, -0.0005), (0.023, 0.023, 0.0005)]
+            double height = 0.001
+            rel material:binding = </crazyflie/Looks/prop>
+            color3f[] primvars:displayColor = [(0.9, 0.9, 0.9)]
+            double radius = 0.023
+            double3 xformOp:translate = (-0.039, 0.039, 0.011)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "motor_3" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Z"
+            float3[] extent = [(-0.006, -0.006, -0.004), (0.006, 0.006, 0.004)]
+            double height = 0.008
+            rel material:binding = </crazyflie/Looks/motor>
+            color3f[] primvars:displayColor = [(0.4, 0.4, 0.4)]
+            double radius = 0.006
+            double3 xformOp:translate = (-0.039, -0.039, 0.005)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "prop_3" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Z"
+            float3[] extent = [(-0.023, -0.023, -0.0005), (0.023, 0.023, 0.0005)]
+            double height = 0.001
+            rel material:binding = </crazyflie/Looks/prop>
+            color3f[] primvars:displayColor = [(0.9, 0.9, 0.9)]
+            double radius = 0.023
+            double3 xformOp:translate = (-0.039, -0.039, 0.011)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def Cube "collision" (
+        prepend apiSchemas = ["PhysicsCollisionAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        double size = 1
+        token visibility = "invisible"
+        float3 xformOp:scale = (0.092, 0.092, 0.03)
+        uniform token[] xformOpOrder = ["xformOp:scale"]
+    }
+}
+
