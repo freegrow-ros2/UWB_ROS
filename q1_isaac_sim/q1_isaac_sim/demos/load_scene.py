@@ -47,9 +47,22 @@ def main() -> None:
                         help="Physics step rate.")
     parser.add_argument("--gui", action="store_true",
                         help="Launch Isaac Sim with the viewport window visible.")
+    parser.add_argument("--screenshot", default=None,
+                        help="Capture the viewport to this PNG after warmup. "
+                             "Forces rendering on even in headless mode.")
+    parser.add_argument("--cam-eye", default="2.5,2.5,8.0",
+                        help="Viewport camera eye 'x,y,z'. Default looks down "
+                             "into the open-top room from above the 4m walls.")
+    parser.add_argument("--cam-target", default="0,0,0.1",
+                        help="Viewport camera look-at target 'x,y,z'.")
     args = parser.parse_args()
 
+    def _vec3(s):
+        return [float(v) for v in s.split(",")]
+
     assert_env()
+    # A screenshot needs the RTX renderer running even without a window.
+    render = args.gui or bool(args.screenshot)
     scene = os.path.abspath(args.scene)
     if not os.path.exists(scene):
         raise FileNotFoundError(
@@ -88,12 +101,39 @@ def main() -> None:
     sim.play()
     log("step:simulation_playing")
 
+    # Frame the viewport camera to look down into the room (so the swarm,
+    # landing pads and corner anchors are all in shot), not the default pose.
+    if render:
+        try:
+            from isaacsim.core.utils.viewports import set_camera_view
+            set_camera_view(eye=_vec3(args.cam_eye), target=_vec3(args.cam_target))
+            log(f"step:camera_framed eye={args.cam_eye} target={args.cam_target}")
+        except Exception as exc:  # noqa: BLE001
+            log(f"step:camera_frame_failed={exc!r}")
+
     period = 1.0 / args.rate_hz
     t0 = time.time()
     i = 0
+    shot_done = False
     while time.time() - t0 < args.duration:
-        sim.step(render=args.gui)
+        sim.step(render=render)
         app.update()
+
+        # Capture once after a short warmup so RTX has resolved the frame.
+        if args.screenshot and not shot_done and i == 90:
+            try:
+                from omni.kit.viewport.utility import (
+                    capture_viewport_to_file, get_active_viewport)
+                vp = get_active_viewport()
+                capture_viewport_to_file(vp, os.path.abspath(args.screenshot))
+                # Pump updates so the async capture flushes to disk.
+                for _ in range(60):
+                    app.update()
+                log(f"step:screenshot={os.path.abspath(args.screenshot)}")
+            except Exception as exc:  # noqa: BLE001 - report, keep running
+                log(f"step:screenshot_failed={exc!r}")
+            shot_done = True
+
         target = t0 + (i + 1) * period
         delay = target - time.time()
         if delay > 0:
