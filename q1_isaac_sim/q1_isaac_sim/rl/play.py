@@ -55,9 +55,6 @@ from q1_isaac_sim.rl import register_tasks  # noqa: E402
 
 register_tasks()
 
-from q1_isaac_sim.rl.agents.rsl_rl_ppo_cfg import GsCfHoverPPORunnerCfg  # noqa: E402
-from q1_isaac_sim.rl.hover_env import GsCfHoverEnvCfg  # noqa: E402
-
 
 def _latest_checkpoint(experiment: str) -> str:
     root = os.path.abspath(os.path.join("logs", "rsl_rl", experiment))
@@ -77,9 +74,10 @@ def main() -> None:
     # screenshot is requested.
     render = (not args_cli.headless) or bool(args_cli.screenshot)
 
-    env_cfg = GsCfHoverEnvCfg()
+    spec_kwargs = gym.spec(args_cli.task).kwargs
+    env_cfg = spec_kwargs["env_cfg_entry_point"]()
     env_cfg.scene.num_envs = args_cli.num_envs
-    agent_cfg = GsCfHoverPPORunnerCfg()
+    agent_cfg = spec_kwargs["rsl_rl_cfg_entry_point"]()
     agent_cfg = handle_deprecated_rsl_rl_cfg(
         agent_cfg, _metadata.version("rsl-rl-lib"))
 

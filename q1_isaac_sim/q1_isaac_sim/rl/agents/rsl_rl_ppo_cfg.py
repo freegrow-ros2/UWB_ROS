@@ -14,13 +14,8 @@ from isaaclab_rl.rsl_rl import (
 )
 
 
-@configclass
-class GsCfHoverPPORunnerCfg(RslRlOnPolicyRunnerCfg):
-    num_steps_per_env = 24
-    max_iterations = 300
-    save_interval = 50
-    experiment_name = "gs_cf_hover"
-    policy = RslRlPpoActorCriticCfg(
+def _ppo_policy():
+    return RslRlPpoActorCriticCfg(
         init_noise_std=1.0,
         actor_obs_normalization=False,
         critic_obs_normalization=False,
@@ -28,7 +23,10 @@ class GsCfHoverPPORunnerCfg(RslRlOnPolicyRunnerCfg):
         critic_hidden_dims=[64, 64],
         activation="elu",
     )
-    algorithm = RslRlPpoAlgorithmCfg(
+
+
+def _ppo_algorithm():
+    return RslRlPpoAlgorithmCfg(
         value_loss_coef=1.0,
         use_clipped_value_loss=True,
         clip_param=0.2,
@@ -42,3 +40,33 @@ class GsCfHoverPPORunnerCfg(RslRlOnPolicyRunnerCfg):
         desired_kl=0.01,
         max_grad_norm=1.0,
     )
+
+
+@configclass
+class GsCfHoverPPORunnerCfg(RslRlOnPolicyRunnerCfg):
+    num_steps_per_env = 24
+    max_iterations = 300
+    save_interval = 50
+    experiment_name = "gs_cf_hover"
+    policy = _ppo_policy()
+    algorithm = _ppo_algorithm()
+
+
+@configclass
+class GsCfFollowPPORunnerCfg(RslRlOnPolicyRunnerCfg):
+    num_steps_per_env = 24
+    max_iterations = 400  # moving target is a bit harder than static hover
+    save_interval = 50
+    experiment_name = "gs_cf_follow"
+    policy = _ppo_policy()
+    algorithm = _ppo_algorithm()
+
+
+@configclass
+class GsCfSwarmPPORunnerCfg(RslRlOnPolicyRunnerCfg):
+    num_steps_per_env = 24
+    max_iterations = 500  # formation + collision avoidance is the hardest
+    save_interval = 50
+    experiment_name = "gs_cf_swarm"
+    policy = _ppo_policy()
+    algorithm = _ppo_algorithm()

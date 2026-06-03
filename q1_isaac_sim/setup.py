@@ -30,6 +30,8 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
+            # ROS2 node (rclpy + onnxruntime; does NOT import Isaac Lab).
+            'rl_inference = q1_isaac_sim.rl_inference_node:main',
         ],
     },
 )

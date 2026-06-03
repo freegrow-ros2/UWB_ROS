@@ -55,22 +55,22 @@ from q1_isaac_sim.rl import register_tasks  # noqa: E402
 
 register_tasks()  # gym.register the GrowSpace-* envs (needs the app up)
 
-from q1_isaac_sim.rl.agents.rsl_rl_ppo_cfg import GsCfHoverPPORunnerCfg  # noqa: E402
-from q1_isaac_sim.rl.hover_env import GsCfHoverEnvCfg  # noqa: E402
-
 torch.backends.cuda.matmul.allow_tf32 = True
 torch.backends.cudnn.allow_tf32 = True
 
 
 def main() -> None:
-    env_cfg = GsCfHoverEnvCfg()
+    # Pull the env + agent cfg classes the task registered (works for every
+    # GrowSpace-* task, not just hover).
+    spec_kwargs = gym.spec(args_cli.task).kwargs
+    env_cfg = spec_kwargs["env_cfg_entry_point"]()
+    agent_cfg = spec_kwargs["rsl_rl_cfg_entry_point"]()
+
     if args_cli.num_envs is not None:
         env_cfg.scene.num_envs = args_cli.num_envs
     env_cfg.seed = args_cli.seed
     if args_cli.device is not None:
         env_cfg.sim.device = args_cli.device
-
-    agent_cfg = GsCfHoverPPORunnerCfg()
     agent_cfg.seed = args_cli.seed
     if args_cli.max_iterations is not None:
         agent_cfg.max_iterations = args_cli.max_iterations
@@ -82,8 +82,8 @@ def main() -> None:
     log_root = os.path.abspath(os.path.join("logs", "rsl_rl", agent_cfg.experiment_name))
     log_dir = os.path.join(log_root, datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
     os.makedirs(log_dir, exist_ok=True)
-    print(f"[gs_cf_hover] task={args_cli.task} num_envs={env_cfg.scene.num_envs} "
-          f"iters={agent_cfg.max_iterations} log_dir={log_dir}")
+    print(f"[train] task={args_cli.task} num_envs={env_cfg.scene.num_envs} "
+          f"iters={agent_cfg.max_iterations} log_dir={log_dir}", flush=True)
 
     env = gym.make(args_cli.task, cfg=env_cfg, render_mode=None)
     env = RslRlVecEnvWrapper(env)
@@ -94,7 +94,7 @@ def main() -> None:
     t0 = time.time()
     runner.learn(num_learning_iterations=agent_cfg.max_iterations,
                  init_at_random_ep_len=True)
-    print(f"[gs_cf_hover] training done in {time.time() - t0:.1f}s -> {log_dir}")
+    print(f"[train] training done in {time.time() - t0:.1f}s -> {log_dir}", flush=True)
 
     env.close()
     simulation_app.close()

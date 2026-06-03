@@ -12,8 +12,14 @@ def register_tasks() -> None:
     """Register the GrowSpace-* gym environments. Call after the app launches."""
     import gymnasium as gym
 
-    from .agents.rsl_rl_ppo_cfg import GsCfHoverPPORunnerCfg
+    from .agents.rsl_rl_ppo_cfg import (
+        GsCfFollowPPORunnerCfg,
+        GsCfHoverPPORunnerCfg,
+        GsCfSwarmPPORunnerCfg,
+    )
+    from .follow_env import GsCfFollowEnvCfg
     from .hover_env import GsCfHoverEnvCfg
+    from .swarm_env import GsCfSwarmEnvCfg
 
     if "GrowSpace-CF-Hover-v0" in gym.registry:
         return
@@ -25,5 +31,23 @@ def register_tasks() -> None:
         kwargs={
             "env_cfg_entry_point": GsCfHoverEnvCfg,
             "rsl_rl_cfg_entry_point": GsCfHoverPPORunnerCfg,
+        },
+    )
+    gym.register(
+        id="GrowSpace-CF-Follow-v0",
+        entry_point="q1_isaac_sim.rl.follow_env:GsCfFollowEnv",
+        disable_env_checker=True,
+        kwargs={
+            "env_cfg_entry_point": GsCfFollowEnvCfg,
+            "rsl_rl_cfg_entry_point": GsCfFollowPPORunnerCfg,
+        },
+    )
+    gym.register(
+        id="GrowSpace-CF-Swarm-v0",
+        entry_point="q1_isaac_sim.rl.swarm_env:GsCfSwarmEnv",
+        disable_env_checker=True,
+        kwargs={
+            "env_cfg_entry_point": GsCfSwarmEnvCfg,
+            "rsl_rl_cfg_entry_point": GsCfSwarmPPORunnerCfg,
         },
     )
