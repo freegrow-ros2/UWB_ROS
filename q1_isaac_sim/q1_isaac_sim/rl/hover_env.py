@@ -48,9 +48,43 @@ class GsCfHoverEnvCfg(QuadcopterEnvCfg):
     floor_death: float = 0.1
     ceiling: float = 4.0
 
+    # --- domain randomization (sim2real robustness; see [[project-isaac-sim-roadmap]]) ---
+    # Sampled per-env at every reset. thrust_to_weight variation stands in for
+    # both thrust-gain and mass mismatch (both scale accel/weight identically);
+    # drag is a body-frame linear coefficient; obs noise models sensor jitter.
+    randomize_dynamics: bool = True
+    t2w_range: tuple = (1.6, 2.2)        # nominal thrust_to_weight is 1.9
+    drag_range: tuple = (0.0, 0.3)       # N per (m/s), body frame
+    obs_noise_std: float = 0.01
+
 
 class GsCfHoverEnv(QuadcopterEnv):
     cfg: GsCfHoverEnvCfg
+
+    def __init__(self, cfg: GsCfHoverEnvCfg, render_mode: str | None = None, **kw):
+        super().__init__(cfg, render_mode, **kw)
+        # Per-env randomized dynamics (default to nominal until first reset).
+        self._t2w = torch.full((self.num_envs,), cfg.thrust_to_weight,
+                               device=self.device)
+        self._drag = torch.zeros(self.num_envs, device=self.device)
+
+    def _pre_physics_step(self, actions: torch.Tensor):
+        # Same actuation as the base env, but with per-env thrust-to-weight and
+        # an added body-frame linear drag (domain randomization).
+        self._actions = actions.clone().clamp(-1.0, 1.0)
+        self._thrust[:, 0, 0] = 0.0
+        self._thrust[:, 0, 1] = 0.0
+        self._thrust[:, 0, 2] = self._t2w * self._robot_weight * (self._actions[:, 0] + 1.0) / 2.0
+        if self.cfg.randomize_dynamics:
+            self._thrust[:, 0, :] += -self._drag.unsqueeze(1) * self._robot.data.root_lin_vel_b
+        self._moment[:, 0, :] = self.cfg.moment_scale * self._actions[:, 1:]
+
+    def _get_observations(self) -> dict:
+        obs = super()._get_observations()
+        if self.cfg.randomize_dynamics and self.cfg.obs_noise_std > 0.0:
+            p = obs["policy"]
+            obs["policy"] = p + torch.randn_like(p) * self.cfg.obs_noise_std
+        return obs
 
     def _get_dones(self) -> tuple[torch.Tensor, torch.Tensor]:
         time_out = self.episode_length_buf >= self.max_episode_length - 1
@@ -72,3 +106,11 @@ class GsCfHoverEnv(QuadcopterEnv):
         self._desired_pos_w[env_ids, 2] = torch.zeros_like(
             self._desired_pos_w[env_ids, 2]).uniform_(
                 self.cfg.goal_z_min, self.cfg.goal_z_max)
+
+        # Resample per-env randomized dynamics for the new episode.
+        if self.cfg.randomize_dynamics:
+            n = len(env_ids)
+            self._t2w[env_ids] = torch.zeros(n, device=self.device).uniform_(
+                *self.cfg.t2w_range)
+            self._drag[env_ids] = torch.zeros(n, device=self.device).uniform_(
+                *self.cfg.drag_range)

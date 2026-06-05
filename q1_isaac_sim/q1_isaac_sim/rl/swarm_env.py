@@ -67,6 +67,12 @@ class GsCfSwarmEnvCfg(DirectRLEnvCfg):
     ang_vel_reward_scale = -0.01
     collision_reward_scale = -2.0
 
+    # domain randomization (per env per drone; sim2real robustness)
+    randomize_dynamics = True
+    t2w_range: tuple = (1.6, 2.2)
+    drag_range: tuple = (0.0, 0.3)
+    obs_noise_std: float = 0.01
+
 
 class GsCfSwarmEnv(DirectRLEnv):
     cfg: GsCfSwarmEnvCfg
@@ -89,6 +95,10 @@ class GsCfSwarmEnv(DirectRLEnv):
             k: torch.zeros(self.num_envs, device=self.device)
             for k in ["slot", "lin_vel", "ang_vel", "collision"]
         }
+
+        # Per-env per-drone randomized dynamics (default nominal until reset).
+        self._t2w = torch.full((self.num_envs, _N), self.cfg.thrust_to_weight, device=self.device)
+        self._drag = torch.zeros(self.num_envs, _N, device=self.device)
 
     def _setup_scene(self):
         self._robots = [Articulation(c) for c in self.cfg.robots]
@@ -118,7 +128,12 @@ class GsCfSwarmEnv(DirectRLEnv):
     def _pre_physics_step(self, actions: torch.Tensor):
         self._actions = actions.clone().clamp(-1.0, 1.0)
         a = self._actions.view(self.num_envs, _N, 4)
-        self._thrust[:, :, 2] = self.cfg.thrust_to_weight * self._weight * (a[:, :, 0] + 1.0) / 2.0
+        self._thrust[:, :, 0] = 0.0
+        self._thrust[:, :, 1] = 0.0
+        self._thrust[:, :, 2] = self._t2w * self._weight * (a[:, :, 0] + 1.0) / 2.0
+        if self.cfg.randomize_dynamics:
+            vel_b = torch.stack([r.data.root_lin_vel_b for r in self._robots], dim=1)  # (E,N,3)
+            self._thrust[:, :, :] += -self._drag.unsqueeze(-1) * vel_b
         self._moment[:, :, :] = self.cfg.moment_scale * a[:, :, 1:]
 
     def _apply_action(self):
@@ -148,7 +163,10 @@ class GsCfSwarmEnv(DirectRLEnv):
                 slot_rel,
                 nn_rel,
             ], dim=-1))
-        return {"policy": torch.cat(per, dim=-1)}
+        obs = torch.cat(per, dim=-1)
+        if self.cfg.randomize_dynamics and self.cfg.obs_noise_std > 0.0:
+            obs = obs + torch.randn_like(obs) * self.cfg.obs_noise_std
+        return {"policy": obs}
 
     def _get_rewards(self) -> torch.Tensor:
         pos = self._positions()
@@ -201,6 +219,12 @@ class GsCfSwarmEnv(DirectRLEnv):
         self._centre_w[env_ids, :2] = torch.zeros_like(self._centre_w[env_ids, :2]).uniform_(-r, r)
         self._centre_w[env_ids, :2] += self._terrain.env_origins[env_ids, :2]
         self._centre_w[env_ids, 2] = self.cfg.form_alt
+
+        # Resample per-drone randomized dynamics.
+        if self.cfg.randomize_dynamics:
+            shape = (len(env_ids), _N)
+            self._t2w[env_ids] = torch.zeros(shape, device=self.device).uniform_(*self.cfg.t2w_range)
+            self._drag[env_ids] = torch.zeros(shape, device=self.device).uniform_(*self.cfg.drag_range)
 
         # Reset each drone to its slot (about the centre) with zero velocity.
         for i, rob in enumerate(self._robots):
