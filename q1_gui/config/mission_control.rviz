@@ -42,6 +42,13 @@ Visualization Manager:
       Topic:
         Value: /follow_me/markers
 
+    # 터틀봇 GoTo 목표 (GUI → /goto/goal_marker)
+    - Class: rviz_default_plugins/Marker
+      Name: TurtleBot Goal
+      Value: true
+      Topic:
+        Value: /goto/goal_marker
+
     # 사람/타겟 태그 점
     - Class: rviz_default_plugins/PointStamped
       Name: Robot Tag

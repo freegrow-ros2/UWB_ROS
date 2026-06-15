@@ -74,6 +74,14 @@ move_distance·settle·cycles·auto_land)를 `-p` 오버라이드로 전달. 드
 앵커 좌표(center-origin) 편집 → **발행**(`q1/anchors` + `/q1/anchors/markers`)으로
 RViz에 앵커·비행 박스 표시. 저장/불러오기/라이브 채우기 지원.
 
+### 터틀봇
+좌표를 선택하면 그 좌표로 이동(`q1_turtlebot/goto_node`).
+- **GoTo 노드**: 시리얼 포트 지정 후 실행/중지(`goto.launch.py`). 외부에서 이미 띄웠다면 생략.
+- **목표 좌표 이동**: X/Y 입력 → **이동**(`/goal_pos` 발행) / **정지**(현재 위치를 목표로 발행).
+- **RViz 클릭으로 좌표 선택**: 토글하면 click_bridge가 떠서 RViz "Publish Point"로 바닥을
+  클릭한 좌표가 `/goal_pos`로 전달됨.
+- 위치(`/odom`)·상태(`/goto/status`) 실시간 표시.
+
 ## 알림
 상단 토스트 배너 + 비프음으로 환경 시작/중지, 연결/해제, 드론 ready 전이, 비상정지를 알립니다.
 

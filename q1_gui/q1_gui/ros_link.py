@@ -8,6 +8,7 @@ GUI(Qt)와 분리된 rclpy 노드. 모든 publisher/subscriber를 보유하고,
 기존 crazyflie_driver / drone_follow_me 토픽 인터페이스를 그대로 사용한다.
 """
 
+import math
 import threading
 import time
 
@@ -20,9 +21,9 @@ from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import GetParameters, SetParameters
 from sensor_msgs.msg import BatteryState, Imu
-from std_msgs.msg import Bool, Empty, Float32, Float32MultiArray, String
+from std_msgs.msg import Bool, ColorRGBA, Empty, Float32, Float32MultiArray, String
 from std_srvs.srv import Trigger
-from visualization_msgs.msg import MarkerArray
+from visualization_msgs.msg import Marker, MarkerArray
 
 from q1_gateway_msgs.msg import Anchor, AnchorArray
 
@@ -74,6 +75,8 @@ class RosLink(Node):
         self.live_anchors = None        # q1/anchors 로 받은 최신 앵커 리스트
         self._param_clients = {}        # node_name -> SetParameters client (캐시)
         self._trigger_clients = {}      # service_name -> Trigger client (캐시)
+        # 터틀봇 GoTo 상태
+        self.tb = {'pos': (0.0, 0.0), 'status': '', 'last_t': 0.0}
 
         # 드론별 publisher
         self._takeoff_pub = {}
@@ -118,6 +121,12 @@ class RosLink(Node):
         self.create_subscription(
             AnchorArray, 'q1/anchors', self._anchors_cb, LATCHED_QOS)
 
+        # 터틀봇 GoTo (q1_turtlebot/goto_node): /goal_pos 발행, /goto/status·/odom 구독
+        self._goal_pos_pub = self.create_publisher(Point, '/goal_pos', 10)
+        self._goal_marker_pub = self.create_publisher(Marker, '/goto/goal_marker', 10)
+        self.create_subscription(String, '/goto/status', self._goto_status_cb, 10)
+        self.create_subscription(Odometry, '/odom', self._tb_odom_cb, 10)
+
     # ------------------------------------------------------------------
     # 구독 콜백 → 캐시
     # ------------------------------------------------------------------
@@ -126,7 +135,6 @@ class RosLink(Node):
         p = msg.pose.pose.position
         v = msg.twist.twist.linear
         q = msg.pose.pose.orientation
-        import math
         yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y),
                          1.0 - 2.0 * (q.y * q.y + q.z * q.z))
         with self._lock:
@@ -149,7 +157,6 @@ class RosLink(Node):
             self.states[name].follow_status = msg.data
 
     def _imu_cb(self, msg: Imu, name: str):
-        import math
         q = msg.orientation
         # quaternion → roll/pitch/yaw
         sinr = 2.0 * (q.w * q.x + q.y * q.z)
@@ -189,6 +196,17 @@ class RosLink(Node):
         with self._lock:
             self.live_anchors = anchors
 
+    def _goto_status_cb(self, msg: String):
+        with self._lock:
+            self.tb['status'] = msg.data
+            self.tb['last_t'] = time.monotonic()
+
+    def _tb_odom_cb(self, msg: Odometry):
+        p = msg.pose.pose.position
+        with self._lock:
+            self.tb['pos'] = (p.x, p.y)
+            self.tb['last_t'] = time.monotonic()
+
     # ------------------------------------------------------------------
     # GUI가 읽는 스냅샷
     # ------------------------------------------------------------------
@@ -213,6 +231,30 @@ class RosLink(Node):
     def take_live_anchors(self):
         with self._lock:
             return list(self.live_anchors) if self.live_anchors else None
+
+    def tb_snapshot(self):
+        with self._lock:
+            fresh = (self.tb['last_t'] > 0.0
+                     and (time.monotonic() - self.tb['last_t']) < 3.0)
+            return {'pos': self.tb['pos'], 'status': self.tb['status'], 'fresh': fresh}
+
+    def goto_goal(self, x, y):
+        """터틀봇 목표 좌표 발행 (/goal_pos) + RViz 마커."""
+        self._goal_pos_pub.publish(Point(x=float(x), y=float(y), z=0.0))
+        m = Marker()
+        m.header.frame_id = 'world'
+        m.header.stamp = self.get_clock().now().to_msg()
+        m.ns = 'goto_goal'
+        m.id = 0
+        m.type = Marker.SPHERE
+        m.action = Marker.ADD
+        m.pose.position.x = float(x)
+        m.pose.position.y = float(y)
+        m.pose.position.z = 0.1
+        m.pose.orientation.w = 1.0
+        m.scale.x = m.scale.y = m.scale.z = 0.3
+        m.color = ColorRGBA(r=0.1, g=0.9, b=0.3, a=0.9)
+        self._goal_marker_pub.publish(m)
 
     # ------------------------------------------------------------------
     # 명령 헬퍼 (GUI 스레드에서 호출)

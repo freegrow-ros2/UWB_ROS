@@ -240,44 +240,47 @@ class DroneHandle:
                 f'[{self.prefix}] Kalman 수렴 타임아웃 (Flow deck/지면 텍스처 확인)')
 
     def _start_logging(self):
-        """EKF 추정값 + 배터리 로깅 (50Hz)."""
-        log_state = LogConfig(name='State', period_in_ms=20)
-        log_state.add_variable('stateEstimate.x', 'float')
-        log_state.add_variable('stateEstimate.y', 'float')
-        log_state.add_variable('stateEstimate.z', 'float')
-        log_state.add_variable('stateEstimate.vx', 'float')
-        log_state.add_variable('stateEstimate.vy', 'float')
-        log_state.add_variable('stateEstimate.vz', 'float')
-        self.cf.log.add_config(log_state)
-        log_state.data_received_cb.add_callback(self._on_state)
-        log_state.start()
+        """EKF 추정값 + 배터리 + IMU 로깅. _add_log 로 재연결/변수부재에 견고."""
+        # State(50Hz) — 위치/속도. odom 의 핵심.
+        self._add_log('State', 20, [
+            ('stateEstimate.x', 'float'), ('stateEstimate.y', 'float'),
+            ('stateEstimate.z', 'float'), ('stateEstimate.vx', 'float'),
+            ('stateEstimate.vy', 'float'), ('stateEstimate.vz', 'float'),
+        ], self._on_state, critical=True)
 
-        # IMU — 자이로(deg/s) + 가속도(g). 한 패킷 6 float = 24B.
-        log_imu = LogConfig(name='Imu', period_in_ms=50)  # 20Hz
-        log_imu.add_variable('gyro.x', 'float')
-        log_imu.add_variable('gyro.y', 'float')
-        log_imu.add_variable('gyro.z', 'float')
-        log_imu.add_variable('acc.x', 'float')
-        log_imu.add_variable('acc.y', 'float')
-        log_imu.add_variable('acc.z', 'float')
+        # Aux(5Hz) — 자세 yaw + 배터리 전압. **핵심 경로**(yaw·저전압 자동착륙)이므로
+        # 모든 펌웨어에 존재하는 변수만 둬서 절대 깨지지 않게 한다.
+        self._add_log('Aux', 200, [
+            ('stateEstimate.yaw', 'float'), ('pm.vbat', 'float'),
+        ], self._on_aux, critical=True)
+
+        # IMU(20Hz, 선택) — 자이로(deg/s) + 가속도(g). 한 패킷 6 float = 24B.
+        self._add_log('Imu', 50, [
+            ('gyro.x', 'float'), ('gyro.y', 'float'), ('gyro.z', 'float'),
+            ('acc.x', 'float'), ('acc.y', 'float'), ('acc.z', 'float'),
+        ], self._on_imu)
+
+        # Extra(5Hz, 선택) — 자세 roll/pitch + 충전상태 + RSSI. 펌웨어에 따라
+        # 일부 변수(pm.state/radio.rssi)가 없을 수 있어 실패해도 위 핵심 로그는 무사.
+        self._add_log('Extra', 200, [
+            ('stabilizer.roll', 'float'), ('stabilizer.pitch', 'float'),
+            ('pm.state', 'uint8_t'), ('radio.rssi', 'uint8_t'),
+        ], self._on_extra)
+
+    def _add_log(self, name, period_ms, variables, callback, critical=False):
+        """LogConfig 생성·등록·시작을 한 번에. 실패해도(재연결 시 중복/변수 부재)
+        예외를 삼켜 connect 스레드가 죽지 않게 한다. critical=True 면 error 로깅."""
+        cfg = LogConfig(name=name, period_in_ms=period_ms)
+        for var, vtype in variables:
+            cfg.add_variable(var, vtype)
         try:
-            self.cf.log.add_config(log_imu)
-            log_imu.data_received_cb.add_callback(self._on_imu)
-            log_imu.start()
+            self.cf.log.add_config(cfg)
+            cfg.data_received_cb.add_callback(callback)
+            cfg.start()
         except Exception as e:
-            self.node.get_logger().warn(f'[{self.prefix}] IMU 로그 실패: {e}')
-
-        # Aux(5Hz) — 자세(roll/pitch/yaw) + 배터리 전압/충전상태 + RSSI.
-        log_aux = LogConfig(name='Aux', period_in_ms=200)
-        log_aux.add_variable('stabilizer.roll', 'float')
-        log_aux.add_variable('stabilizer.pitch', 'float')
-        log_aux.add_variable('stateEstimate.yaw', 'float')
-        log_aux.add_variable('pm.vbat', 'float')
-        log_aux.add_variable('pm.state', 'uint8_t')
-        log_aux.add_variable('radio.rssi', 'uint8_t')
-        self.cf.log.add_config(log_aux)
-        log_aux.data_received_cb.add_callback(self._on_aux)
-        log_aux.start()
+            log = self.node.get_logger()
+            (log.error if critical else log.warn)(
+                f'[{self.prefix}] {name} 로그 실패: {e}')
 
     def _on_state(self, timestamp, data, logconf):
         self.position[0] = data['stateEstimate.x']
@@ -296,6 +299,13 @@ class DroneHandle:
         self.accel[1] = data['acc.y'] * GRAVITY
         self.accel[2] = data['acc.z'] * GRAVITY
 
+    def _on_extra(self, timestamp, data, logconf):
+        self.attitude[0] = math.radians(data['stabilizer.roll'])
+        self.attitude[1] = math.radians(data['stabilizer.pitch'])
+        self.charge_state = int(data.get('pm.state', 0))
+        # radio.rssi 는 양수 코드(예: 40~100) → -dBm 근사로 부호 반전 표기
+        self.rssi = -float(data.get('radio.rssi', 0))
+
     def _on_link_quality(self, percentage):
         try:
             self.link_quality = float(percentage)
@@ -303,14 +313,9 @@ class DroneHandle:
             pass
 
     def _on_aux(self, timestamp, data, logconf):
-        self.attitude[0] = math.radians(data['stabilizer.roll'])
-        self.attitude[1] = math.radians(data['stabilizer.pitch'])
         self.attitude[2] = math.radians(data['stateEstimate.yaw'])
         self.yaw = self.attitude[2]
         self.battery_voltage = data['pm.vbat']
-        self.charge_state = int(data.get('pm.state', 0))
-        # radio.rssi 는 양수 코드(예: 40~100) → -dBm 근사로 부호 반전 표기
-        self.rssi = -float(data.get('radio.rssi', 0))
         if (self.battery_voltage > 0.1 and
                 self.battery_voltage < self.node.low_battery_voltage and
                 self.state in (HOVERING, MOVING, TAKING_OFF)):

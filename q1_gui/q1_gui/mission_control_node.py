@@ -14,6 +14,7 @@
 """
 
 import glob
+import math
 import os
 import sys
 
@@ -69,6 +70,8 @@ class MissionControl(QMainWindow):
         self.follow_proc = ManagedProcess([])
         self.swarm_proc = ManagedProcess([])
         self.rviz_proc = ManagedProcess([])
+        self.tb_proc = ManagedProcess([])       # 터틀봇 goto 노드
+        self.click_proc = ManagedProcess([])    # RViz 클릭→goal_pos 브리지
 
         self._set_window_icon()
 
@@ -82,6 +85,7 @@ class MissionControl(QMainWindow):
         tabs.addTab(self._build_control_tab(), '테스트/상태')
         tabs.addTab(self._build_settings_tab(), '설정')
         tabs.addTab(self._build_anchor_tab(), '앵커')
+        tabs.addTab(self._build_turtlebot_tab(), '터틀봇')
 
         # 상단 토스트 배너 + 탭 (배너는 어느 탭에서도 보이도록 중앙 위젯 상단에)
         central = QWidget()
@@ -281,6 +285,14 @@ class MissionControl(QMainWindow):
         'warn': 'background:#e67e22; color:white;',
         'error': 'background:#c0392b; color:white;',
     }
+
+    def _busy_call(self, fn):
+        """블로킹 서비스/파라미터 호출 동안 대기 커서 표시(GUI 멈춤처럼 보이지 않게)."""
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            return fn()
+        finally:
+            QApplication.restoreOverrideCursor()
 
     def _toast(self, text, level='info', beep=False):
         self.banner.setText(f'  {text}  ')
@@ -492,15 +504,17 @@ class MissionControl(QMainWindow):
         if uris is None:
             QMessageBox.warning(self, '라디오 설정 오류', err)
             return
-        ok, msg = self.link.set_remote_params(self.DRIVER_NODE, {'uris': uris})
+        ok, msg = self._busy_call(
+            lambda: self.link.set_remote_params(self.DRIVER_NODE, {'uris': uris}))
         if ok:
             self.conn_status.setText(f'라디오 적용됨: {uris}')
-            QMessageBox.information(self, '라디오 설정', f'적용 완료\n' + '\n'.join(uris))
+            QMessageBox.information(self, '라디오 설정', '적용 완료\n' + '\n'.join(uris))
         else:
             QMessageBox.warning(self, '라디오 설정 실패', msg)
 
     def _conn_load(self):
-        vals = self.link.get_remote_params(self.DRIVER_NODE, ['uris'])
+        vals = self._busy_call(
+            lambda: self.link.get_remote_params(self.DRIVER_NODE, ['uris']))
         if not vals or not vals.get('uris'):
             QMessageBox.information(
                 self, '불러오기', '드라이버에서 uris 를 읽지 못했습니다(실행 중인지 확인).')
@@ -522,7 +536,8 @@ class MissionControl(QMainWindow):
         self.conn_status.setText(f'현재값 불러옴: {uris}')
 
     def _conn_connect(self):
-        ok, msg = self.link.call_trigger(f'/{self.DRIVER_NODE}/connect')
+        ok, msg = self._busy_call(
+            lambda: self.link.call_trigger(f'/{self.DRIVER_NODE}/connect'))
         self.conn_status.setText(('연결: ' if ok else '연결 실패: ') + msg)
         if ok:
             self._toast(f'연결 시도: {msg}', 'info', beep=True)
@@ -531,7 +546,8 @@ class MissionControl(QMainWindow):
             QMessageBox.warning(self, '연결 실패', msg)
 
     def _conn_disconnect(self):
-        ok, msg = self.link.call_trigger(f'/{self.DRIVER_NODE}/disconnect')
+        ok, msg = self._busy_call(
+            lambda: self.link.call_trigger(f'/{self.DRIVER_NODE}/disconnect'))
         self.conn_status.setText(('연결 해제: ' if ok else '실패: ') + msg)
         self._toast('연결 해제' if ok else f'해제 실패: {msg}',
                     'info' if ok else 'error', beep=True)
@@ -1006,7 +1022,7 @@ class MissionControl(QMainWindow):
             QMessageBox.warning(self, '값 오류', f'{bad}: 값 형식을 확인하세요.')
             return
         node = self._current_settings_node()
-        ok, msg = self.link.set_remote_params(node, updates)
+        ok, msg = self._busy_call(lambda: self.link.set_remote_params(node, updates))
         if ok:
             QMessageBox.information(self, '런타임 적용', f'/{node} ← {msg}')
             self.statusBar().showMessage(f'/{node} 런타임 적용: {msg}', 4000)
@@ -1143,6 +1159,121 @@ class MissionControl(QMainWindow):
         self.statusBar().showMessage(f'라이브 앵커 {len(anchors)}개 로드', 3000)
 
     # ==================================================================
+    # 탭 — 터틀봇 (좌표 선택 → 이동, q1_turtlebot/goto_node)
+    # ==================================================================
+
+    def _build_turtlebot_tab(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+
+        # goto 노드 실행
+        run_box = QGroupBox('GoTo 노드')
+        rg = QHBoxLayout(run_box)
+        rg.addWidget(QLabel('시리얼 포트:'))
+        self.tb_port = QLineEdit('/dev/ttyUSB0')
+        rg.addWidget(self.tb_port)
+        btn_run = QPushButton('실행')
+        btn_run.clicked.connect(self._tb_run)
+        btn_stop = QPushButton('중지')
+        btn_stop.clicked.connect(self._tb_stop)
+        rg.addWidget(btn_run)
+        rg.addWidget(btn_stop)
+        v.addWidget(run_box)
+
+        # 좌표 선택 → 이동
+        goal_box = QGroupBox('목표 좌표 이동 (/goal_pos)')
+        gg = QHBoxLayout(goal_box)
+        gg.addWidget(QLabel('X(m):'))
+        self.tb_x = QDoubleSpinBox(); self.tb_x.setRange(-10, 10); self.tb_x.setSingleStep(0.1)
+        gg.addWidget(self.tb_x)
+        gg.addWidget(QLabel('Y(m):'))
+        self.tb_y = QDoubleSpinBox(); self.tb_y.setRange(-10, 10); self.tb_y.setSingleStep(0.1)
+        gg.addWidget(self.tb_y)
+        btn_go = QPushButton('이동')
+        btn_go.setStyleSheet('font-weight:bold;')
+        btn_go.clicked.connect(self._tb_goto)
+        btn_halt = QPushButton('정지')
+        btn_halt.clicked.connect(self._tb_halt)
+        gg.addWidget(btn_go)
+        gg.addWidget(btn_halt)
+        v.addWidget(goal_box)
+
+        # RViz 클릭 이동
+        click_box = QGroupBox('RViz 클릭으로 좌표 선택')
+        cb = QHBoxLayout(click_box)
+        self.btn_tb_click = QPushButton('RViz 클릭 이동 켜기/끄기')
+        self.btn_tb_click.clicked.connect(self._tb_click_toggle)
+        cb.addWidget(self.btn_tb_click)
+        cb.addWidget(QLabel('→ RViz의 "Publish Point" 도구로 바닥을 클릭하면 그 좌표로 이동'))
+        cb.addStretch(1)
+        v.addWidget(click_box)
+
+        # 상태
+        self.tb_pos_label = QLabel('위치: -')
+        self.tb_status_label = QLabel('상태: -')
+        v.addWidget(self.tb_pos_label)
+        v.addWidget(self.tb_status_label)
+
+        note = QLabel(
+            '※ "실행"으로 goto_node 를 띄우거나, 외부에서 이미 띄웠다면 바로 좌표 이동 가능.\n'
+            '※ 좌표는 UWB 월드 (앵커 박스 기준). RViz 클릭 좌표도 같은 프레임(world)이어야 합니다.\n'
+            '※ goto_node 는 시리얼 UWB 로 자기 위치를 추적해 /cmd_vel 로 주행합니다.')
+        note.setStyleSheet('color:#888;')
+        v.addWidget(note)
+
+        v.addWidget(QLabel('GoTo 로그:'))
+        self.tb_log = QPlainTextEdit()
+        self.tb_log.setReadOnly(True)
+        self.tb_log.setFont(QFont('Monospace', 9))
+        v.addWidget(self.tb_log, 1)
+        return w
+
+    def _tb_run(self):
+        if self.tb_proc.is_running():
+            self.tb_log.appendPlainText('[goto] 이미 실행 중')
+            return
+        self.tb_proc = ManagedProcess(
+            ['ros2', 'launch', 'q1_turtlebot', 'goto.launch.py',
+             f'serial_port:={self.tb_port.text().strip()}'])
+        self.tb_proc.start()
+        self.tb_log.appendPlainText('[goto] goto_node 실행')
+        self._toast('터틀봇 GoTo 노드 실행', 'info')
+
+    def _tb_stop(self):
+        if self.tb_proc.is_running():
+            self.tb_proc.stop()
+            self.tb_log.appendPlainText('[goto] 중지')
+        self._toast('터틀봇 GoTo 노드 중지', 'info')
+
+    def _tb_goto(self):
+        x, y = self.tb_x.value(), self.tb_y.value()
+        self.link.goto_goal(x, y)
+        self.tb_log.appendPlainText(f'[goto] 목표 발행 → ({x:.2f}, {y:.2f})')
+        self._toast(f'터틀봇 이동: ({x:.2f}, {y:.2f})', 'ok')
+
+    def _tb_halt(self):
+        # 현재 위치를 목표로 발행 → tolerance 내라 즉시 정지
+        pos = self.link.tb_snapshot()['pos']
+        self.link.goto_goal(pos[0], pos[1])
+        self.tb_log.appendPlainText(f'[goto] 정지(현재 위치 목표) ({pos[0]:.2f}, {pos[1]:.2f})')
+        self._toast('터틀봇 정지', 'warn')
+
+    def _tb_click_toggle(self):
+        if self.click_proc.is_running():
+            self.click_proc.stop()
+            self.tb_log.appendPlainText('[click] RViz 클릭 이동 끔')
+            self._toast('RViz 클릭 이동 끔', 'info')
+        else:
+            self.click_proc = ManagedProcess(
+                ['ros2', 'run', 'q1_gateway', 'click_bridge', '--ros-args',
+                 '-p', 'target_topic:=/goal_pos',
+                 '-p', 'prompt_altitude:=false',
+                 '-p', 'expected_frame:=world'])
+            self.click_proc.start()
+            self.tb_log.appendPlainText('[click] RViz 클릭 이동 켬 (Publish Point 클릭→/goal_pos)')
+            self._toast('RViz 클릭 이동 켬', 'ok')
+
+    # ==================================================================
     # 폴링 갱신
     # ==================================================================
 
@@ -1210,11 +1341,18 @@ class MissionControl(QMainWindow):
             mode_proc = self.swarm_proc
         if mode_proc is not None:
             self._tail_proc(mode_proc, self.mode_log, '_mode_text')
+        self._tail_proc(self.tb_proc, self.tb_log, '_tb_text')
+
+        # 터틀봇 상태
+        tb = self.link.tb_snapshot()
+        px, py = tb['pos']
+        self.tb_pos_label.setText(
+            f"위치: ({px:.2f}, {py:.2f})" + ('' if tb['fresh'] else '  (수신 끊김)'))
+        self.tb_status_label.setText(f"상태: {tb['status'] or '-'}")
 
     _CHARGE_TXT = {0: '알수없음', 1: '충전중', 2: '방전중', 3: '미충전', 4: '완충'}
 
     def _update_info_panel(self, snap):
-        import math
         # 선택 드론 ('전체'면 첫 드론)
         sel = self.ctl_drone.currentText()
         name = self.cf_names[0] if sel == '전체' else sel
@@ -1274,7 +1412,7 @@ class MissionControl(QMainWindow):
 
     def closeEvent(self, event):
         for proc in (self.backend_proc, self.follow_proc, self.swarm_proc,
-                     self.rviz_proc):
+                     self.rviz_proc, self.tb_proc, self.click_proc):
             try:
                 proc.stop()
             except Exception:
