@@ -15,6 +15,7 @@ Crazyradio PA로 실제 Crazyflie를 제어합니다.
 토픽 인터페이스:
   Sub:
     /cfN/cmd_pos             (geometry_msgs/Point)         절대 좌표 이동
+    /cfN/cmd_rel             (geometry_msgs/Point)         현재 위치 기준 상대 이동 [m]
     /cfN/takeoff             (std_msgs/Float32)            이륙 고도 [m]
     /cfN/land                (std_msgs/Empty)              착륙
     /cfN/external_position   (geometry_msgs/PointStamped)  EKF 외부 위치
@@ -35,8 +36,17 @@ import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Point, PointStamped, TransformStamped
 from nav_msgs.msg import Odometry
-from std_msgs.msg import Empty, Float32
+from rcl_interfaces.msg import SetParametersResult
+from rclpy.qos import QoSProfile, QoSDurabilityPolicy
+from sensor_msgs.msg import BatteryState, Imu
+from std_msgs.msg import Bool, Empty, Float32, Float32MultiArray
+from std_srvs.srv import Trigger
 from tf2_ros import TransformBroadcaster
+
+GRAVITY = 9.80665  # m/s² — Crazyflie acc 로그는 g 단위 → m/s² 변환용
+
+# 늦게 구독해도 마지막 ready 상태를 받도록 latched QoS
+LATCHED_QOS = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
 
 import cflib.crtp
 from cflib.crazyflie import Crazyflie
@@ -71,7 +81,13 @@ class DroneHandle:
         self.position = np.zeros(3)        # EKF 추정 (m)
         self.velocity = np.zeros(3)        # EKF 추정 (m/s)
         self.yaw = 0.0                     # rad
+        self.attitude = np.zeros(3)        # roll, pitch, yaw (rad)
+        self.gyro = np.zeros(3)            # 자이로 각속도 (rad/s)
+        self.accel = np.zeros(3)           # 가속도 (m/s²)
         self.battery_voltage = 0.0
+        self.charge_state = 0              # pm.state (0=방전,1=충전,2=완충,3=저전압,4=차단)
+        self.link_quality = 0.0            # 라디오 링크 품질 (0~100 %)
+        self.rssi = 0.0                    # 라디오 RSSI (dBm 근사)
         self.flow_deck_present = False
         self.connected = False
         self.ready = False
@@ -82,9 +98,20 @@ class DroneHandle:
         # ROS2 인터페이스
         self.odom_pub = node.create_publisher(Odometry, f'/{self.prefix}/odom', 10)
         self.battery_pub = node.create_publisher(Float32, f'/{self.prefix}/battery', 10)
+        # 기체 정보(cfclient 풍): IMU(자이로/가속도/자세), 배터리 상세, 라디오.
+        self.imu_pub = node.create_publisher(Imu, f'/{self.prefix}/imu', 10)
+        self.battery_state_pub = node.create_publisher(
+            BatteryState, f'/{self.prefix}/battery_state', 10)
+        # radio: [link_quality(%), rssi]
+        self.radio_pub = node.create_publisher(
+            Float32MultiArray, f'/{self.prefix}/radio', 10)
+        # 비행 준비(연결+무장) 완료 신호. latched라 늦게 구독해도 받음.
+        self.ready_pub = node.create_publisher(Bool, f'/{self.prefix}/ready', LATCHED_QOS)
 
         node.create_subscription(
             Point, f'/{self.prefix}/cmd_pos', self._cmd_pos_cb, 10)
+        node.create_subscription(
+            Point, f'/{self.prefix}/cmd_rel', self._cmd_rel_cb, 10)
         node.create_subscription(
             Float32, f'/{self.prefix}/takeoff', self._takeoff_cb, 10)
         node.create_subscription(
@@ -105,16 +132,34 @@ class DroneHandle:
             self.connected = True
             self.node.get_logger().info(f'[{self.prefix}] 연결 성공')
 
-            self._check_decks()
-            self._configure_firmware()
-            self._reset_estimator()
-            self._start_logging()
+            # 라디오 링크 품질(0~100%) 콜백. 신/구 cflib API 모두 대응.
+            try:
+                self.cf.link_statistics.link_quality_updated.add_callback(
+                    self._on_link_quality)
+            except Exception:
+                try:
+                    self.cf.link_quality_updated.add_callback(self._on_link_quality)
+                except Exception:
+                    pass
 
-            # Arming (최신 펌웨어 필수)
-            self.cf.platform.send_arming_request(True)
-            time.sleep(0.5)
+            # 초기화는 로그 데이터를 많이 주고받아(특히 Kalman 수렴) 라디오
+            # 대역폭을 점유한다. 동글 1개를 여러 대가 공유하는 군집에서 이를
+            # 병렬로 돌리면 대역폭 경쟁 + 로그 패킷 혼선(no LogEntry to handle)
+            # 으로 수렴이 실패한다. 따라서 연결(open_link)은 병렬로 두되,
+            # 초기화 블록은 락으로 한 대씩 직렬화해 라디오를 독점하게 한다.
+            with self.node.init_lock:
+                self.node.get_logger().info(f'[{self.prefix}] 초기화 시작')
+                self._check_decks()
+                self._configure_firmware()
+                self._reset_estimator()
+                self._start_logging()
 
+            # 무장은 여기서 하지 않는다. 군집에서는 다른 기체 초기화를 기다리는
+            # 동안(수십 초) 무장 상태가 idle로 유지되다 펌웨어가 자동 disarm 하고,
+            # 그 래치가 남아 이륙 직전 재무장만으로는 안 풀리는 경우가 있다.
+            # → 무장은 이륙 직전(_takeoff_cb)에만 수행한다.
             self.ready = True
+            self.ready_pub.publish(Bool(data=True))
             self.node.get_logger().info(
                 f'[{self.prefix}] 비행 준비 완료 (배터리: {self.battery_voltage:.2f}V)')
         except Exception as e:
@@ -182,8 +227,10 @@ class DroneHandle:
         var_log.data_received_cb.add_callback(on_var)
         var_log.start()
 
-        # 최대 5초까지 수렴 대기 (Flow deck 없으면 영원히 안 잡히므로 타임아웃 둠)
-        ok = converged.wait(timeout=5.0)
+        # 수렴 대기. Flow deck 없으면 영원히 안 잡히므로 타임아웃 둠.
+        # 라디오 1개를 여러 대가 나눠 쓰면 로그가 느려져 샘플 모으는 데
+        # 오래 걸리므로, 군집에선 이 값을 넉넉히(파라미터) 둔다.
+        ok = converged.wait(timeout=self.node.kalman_convergence_timeout)
         var_log.stop()
 
         if ok:
@@ -205,9 +252,29 @@ class DroneHandle:
         log_state.data_received_cb.add_callback(self._on_state)
         log_state.start()
 
-        log_aux = LogConfig(name='Aux', period_in_ms=200)  # 5Hz
+        # IMU — 자이로(deg/s) + 가속도(g). 한 패킷 6 float = 24B.
+        log_imu = LogConfig(name='Imu', period_in_ms=50)  # 20Hz
+        log_imu.add_variable('gyro.x', 'float')
+        log_imu.add_variable('gyro.y', 'float')
+        log_imu.add_variable('gyro.z', 'float')
+        log_imu.add_variable('acc.x', 'float')
+        log_imu.add_variable('acc.y', 'float')
+        log_imu.add_variable('acc.z', 'float')
+        try:
+            self.cf.log.add_config(log_imu)
+            log_imu.data_received_cb.add_callback(self._on_imu)
+            log_imu.start()
+        except Exception as e:
+            self.node.get_logger().warn(f'[{self.prefix}] IMU 로그 실패: {e}')
+
+        # Aux(5Hz) — 자세(roll/pitch/yaw) + 배터리 전압/충전상태 + RSSI.
+        log_aux = LogConfig(name='Aux', period_in_ms=200)
+        log_aux.add_variable('stabilizer.roll', 'float')
+        log_aux.add_variable('stabilizer.pitch', 'float')
         log_aux.add_variable('stateEstimate.yaw', 'float')
         log_aux.add_variable('pm.vbat', 'float')
+        log_aux.add_variable('pm.state', 'uint8_t')
+        log_aux.add_variable('radio.rssi', 'uint8_t')
         self.cf.log.add_config(log_aux)
         log_aux.data_received_cb.add_callback(self._on_aux)
         log_aux.start()
@@ -220,9 +287,30 @@ class DroneHandle:
         self.velocity[1] = data['stateEstimate.vy']
         self.velocity[2] = data['stateEstimate.vz']
 
+    def _on_imu(self, timestamp, data, logconf):
+        # deg/s → rad/s, g → m/s²
+        self.gyro[0] = math.radians(data['gyro.x'])
+        self.gyro[1] = math.radians(data['gyro.y'])
+        self.gyro[2] = math.radians(data['gyro.z'])
+        self.accel[0] = data['acc.x'] * GRAVITY
+        self.accel[1] = data['acc.y'] * GRAVITY
+        self.accel[2] = data['acc.z'] * GRAVITY
+
+    def _on_link_quality(self, percentage):
+        try:
+            self.link_quality = float(percentage)
+        except (TypeError, ValueError):
+            pass
+
     def _on_aux(self, timestamp, data, logconf):
-        self.yaw = math.radians(data['stateEstimate.yaw'])
+        self.attitude[0] = math.radians(data['stabilizer.roll'])
+        self.attitude[1] = math.radians(data['stabilizer.pitch'])
+        self.attitude[2] = math.radians(data['stateEstimate.yaw'])
+        self.yaw = self.attitude[2]
         self.battery_voltage = data['pm.vbat']
+        self.charge_state = int(data.get('pm.state', 0))
+        # radio.rssi 는 양수 코드(예: 40~100) → -dBm 근사로 부호 반전 표기
+        self.rssi = -float(data.get('radio.rssi', 0))
         if (self.battery_voltage > 0.1 and
                 self.battery_voltage < self.node.low_battery_voltage and
                 self.state in (HOVERING, MOVING, TAKING_OFF)):
@@ -251,6 +339,11 @@ class DroneHandle:
         self.connected = False
         self.ready = False
         self.state = LANDED
+        # 연결 해제를 GUI 가 즉시 반영하도록 ready=false 게시(latched)
+        try:
+            self.ready_pub.publish(Bool(data=False))
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------
     # ROS2 콜백
@@ -273,6 +366,11 @@ class DroneHandle:
             f'[{self.prefix}] 이륙 → {height:.2f}m (소요 {duration:.1f}s)')
         self.state = TAKING_OFF
         try:
+            # 무장은 이륙 직전 한 번만 한다(init에서는 무장 안 함). idle 무장
+            # 구간이 없어 자동 disarm 래치 문제를 피한다. 무장이 펌웨어에
+            # 반영될 여유를 준 뒤 takeoff.
+            self.cf.platform.send_arming_request(True)
+            time.sleep(0.4)
             self.cf.high_level_commander.takeoff(height, duration)
             threading.Timer(duration, self._mark_hovering).start()
         except Exception as e:
@@ -343,6 +441,39 @@ class DroneHandle:
         if self.state == MOVING:
             self.state = HOVERING
 
+    def _cmd_rel_cb(self, msg: Point):
+        """현재 위치 기준 상대 이동 (UWB 없이 전진/후진 등 군집 이동용).
+
+        cmd_pos와 달리 절대 좌표가 아니라 dx/dy/dz 변위를 받아
+        go_to(relative=True)로 처리한다. 절대 boundary 클립은 적용하지
+        않으므로(로컬 좌표 기준), z는 현재 고도 + dz가 최대 고도를 넘지
+        않게만 제한한다.
+        """
+        if self.state not in (HOVERING, MOVING):
+            self.node.get_logger().warn(
+                f'[{self.prefix}] cmd_rel 무시 (state={STATE_NAMES[self.state]})')
+            return
+
+        dx = float(msg.x)
+        dy = float(msg.y)
+        # 목표 고도가 [0.1, boundary_z_max] 안에 들도록 dz를 보정
+        target_z = self.position[2] + float(msg.z)
+        target_z = min(max(target_z, 0.1), self.node.boundary_z_max)
+        dz = target_z - self.position[2]
+
+        horiz = math.hypot(dx, dy)
+        t_xy = horiz / max(self.node.max_velocity_xy, 0.05)
+        t_z = abs(dz) / max(self.node.max_velocity_z, 0.05)
+        duration = max(0.5, t_xy, t_z)
+
+        self.state = MOVING
+        try:
+            self.cf.high_level_commander.go_to(dx, dy, dz, 0.0, duration, relative=True)
+            threading.Timer(duration, self._mark_hover_after_move).start()
+        except Exception as e:
+            self.node.get_logger().error(f'[{self.prefix}] cmd_rel go_to 실패: {e}')
+            self.state = HOVERING
+
     def _extpos_cb(self, msg: PointStamped):
         """외부 위치(예: UWB)를 EKF에 주입합니다."""
         if not self.connected or not self.node.enable_extpos:
@@ -385,6 +516,8 @@ class DroneHandle:
         bat.data = float(self.battery_voltage)
         self.battery_pub.publish(bat)
 
+        self._publish_telemetry(now)
+
         t = TransformStamped()
         t.header.stamp = now
         t.header.frame_id = 'odom'
@@ -395,6 +528,50 @@ class DroneHandle:
         t.transform.rotation.z = sy
         t.transform.rotation.w = cy
         tf_broadcaster.sendTransform(t)
+
+    # pm.state(uint8) → BatteryState.power_supply_status
+    _CHARGE_MAP = {
+        0: BatteryState.POWER_SUPPLY_STATUS_DISCHARGING,   # battery
+        1: BatteryState.POWER_SUPPLY_STATUS_CHARGING,      # charging
+        2: BatteryState.POWER_SUPPLY_STATUS_FULL,          # charged
+        3: BatteryState.POWER_SUPPLY_STATUS_DISCHARGING,   # low power
+        4: BatteryState.POWER_SUPPLY_STATUS_NOT_CHARGING,  # shutdown
+    }
+
+    def _publish_telemetry(self, now):
+        # IMU — 자이로/가속도 + 자세 quaternion(roll,pitch,yaw)
+        r, p, y = self.attitude
+        cr, sr = math.cos(r * 0.5), math.sin(r * 0.5)
+        cp, sp = math.cos(p * 0.5), math.sin(p * 0.5)
+        cyq, syq = math.cos(y * 0.5), math.sin(y * 0.5)
+        imu = Imu()
+        imu.header.stamp = now
+        imu.header.frame_id = f'{self.prefix}/base_link'
+        imu.orientation.w = cr * cp * cyq + sr * sp * syq
+        imu.orientation.x = sr * cp * cyq - cr * sp * syq
+        imu.orientation.y = cr * sp * cyq + sr * cp * syq
+        imu.orientation.z = cr * cp * syq - sr * sp * cyq
+        imu.angular_velocity.x = float(self.gyro[0])
+        imu.angular_velocity.y = float(self.gyro[1])
+        imu.angular_velocity.z = float(self.gyro[2])
+        imu.linear_acceleration.x = float(self.accel[0])
+        imu.linear_acceleration.y = float(self.accel[1])
+        imu.linear_acceleration.z = float(self.accel[2])
+        self.imu_pub.publish(imu)
+
+        # 배터리 상세 — 전압 + 충전상태 + % (3.0V=0%, 4.2V=100% 선형 근사)
+        bs = BatteryState()
+        bs.header.stamp = now
+        bs.voltage = float(self.battery_voltage)
+        bs.percentage = float(min(max((self.battery_voltage - 3.0) / 1.2, 0.0), 1.0))
+        bs.power_supply_status = self._CHARGE_MAP.get(
+            self.charge_state, BatteryState.POWER_SUPPLY_STATUS_UNKNOWN)
+        bs.present = self.battery_voltage > 0.1
+        self.battery_state_pub.publish(bs)
+
+        # 라디오 — [링크품질%, rssi]
+        self.radio_pub.publish(Float32MultiArray(
+            data=[float(self.link_quality), float(self.rssi)]))
 
 
 class CrazyflieDriverNode(Node):
@@ -417,10 +594,16 @@ class CrazyflieDriverNode(Node):
         self.declare_parameter('emergency_stop_enabled', True)
         self.declare_parameter('control_rate', 20.0)
         self.declare_parameter('low_battery_voltage', 3.3)
+        # Kalman 수렴 대기 한계 [s]. 라디오 1개를 여러 대가 공유하면 로그가
+        # 느려져 단일기보다 오래 걸린다. 군집은 넉넉히(예: 15) 둘 것.
+        self.declare_parameter('kalman_convergence_timeout', 15.0)
         # UWB 외부 위치를 EKF에 주입할지 여부.
         # false면 Flow deck만으로 호버 — 안정적, 단 절대 UWB 좌표 추적 불가.
         # true면 UWB 융합 — 절대 좌표 추적 가능, 단 UWB 노이즈로 발산 가능.
         self.declare_parameter('enable_extpos', False)
+        # auto_connect=false면 기동 시 자동 연결하지 않고 connect 서비스를 기다린다.
+        # GUI 연결 탭의 "연결" 버튼으로 연결을 트리거하기 위함.
+        self.declare_parameter('auto_connect', True)
 
         uris = list(self.get_parameter('uris').get_parameter_value().string_array_value)
         cf_names_param = list(
@@ -451,9 +634,21 @@ class CrazyflieDriverNode(Node):
         control_rate = self.get_parameter('control_rate').value
         self.low_battery_voltage = self.get_parameter('low_battery_voltage').value
         self.enable_extpos = self.get_parameter('enable_extpos').value
+        self.kalman_convergence_timeout = self.get_parameter(
+            'kalman_convergence_timeout').value
+
+        # 런타임 파라미터 변경 콜백 — GUI(Settings 탭) / ros2 param set 으로
+        # 비행 중에도 속도·경계·고도 등을 즉시 반영한다. DroneHandle 은 매번
+        # self.node.<attr> 를 live 로 읽으므로 attr 갱신만으로 충분하다.
+        self.add_on_set_parameters_callback(self._on_set_params)
 
         self.get_logger().info('Crazyradio PA 드라이버 초기화...')
         cflib.crtp.init_drivers()
+
+        # 라디오 집약 초기화(Kalman 수렴 등)를 드론 간 직렬화하는 락.
+        # 동글 공유 시 동시 수렴이 대역폭 경쟁/로그 혼선을 일으키므로,
+        # 한 번에 한 대만 초기화하도록 보호한다.
+        self.init_lock = threading.Lock()
 
         self.tf_broadcaster = TransformBroadcaster(self)
 
@@ -470,12 +665,123 @@ class CrazyflieDriverNode(Node):
 
         self.create_timer(1.0 / control_rate, self._publish_loop)
 
+        # 연결/해제 서비스 (GUI 연결 탭에서 호출). 노드 네임스페이스 상대 →
+        # /crazyflie_driver/connect, /crazyflie_driver/disconnect
+        self._connecting = False
+        self.create_service(Trigger, '~/connect', self._srv_connect)
+        self.create_service(Trigger, '~/disconnect', self._srv_disconnect)
+
+        self.auto_connect = self.get_parameter('auto_connect').value
+        if self.auto_connect:
+            threading.Thread(target=self._connect_all, daemon=True).start()
+        else:
+            self.get_logger().info(
+                'auto_connect=false → 연결 대기. connect 서비스(연결 버튼)를 호출하세요.')
+
+    # ------------------------------------------------------------------
+    # 연결/해제 서비스
+    # ------------------------------------------------------------------
+
+    def _srv_connect(self, request, response):
+        if self._connecting:
+            response.success = False
+            response.message = '이미 연결 시도 중입니다.'
+            return response
+        pending = [d.prefix for d in self.drones if not d.connected]
+        if not pending:
+            response.success = True
+            response.message = '모든 드론이 이미 연결되어 있습니다.'
+            return response
         threading.Thread(target=self._connect_all, daemon=True).start()
+        response.success = True
+        response.message = f'연결 시작: {pending}'
+        return response
+
+    def _srv_disconnect(self, request, response):
+        def _do():
+            for d in self.drones:
+                d.disconnect()
+        threading.Thread(target=_do, daemon=True).start()
+        response.success = True
+        response.message = '연결 해제 시작'
+        return response
+
+    # 런타임 변경 가능한 스칼라 파라미터 (이름 → 캐스팅 함수)
+    _DYNAMIC_SCALARS = {
+        'default_takeoff_height': float,
+        'max_velocity_xy': float,
+        'max_velocity_z': float,
+        'boundary_z_max': float,
+        'low_battery_voltage': float,
+        'kalman_convergence_timeout': float,
+        'enable_extpos': bool,
+        'require_flow_deck': bool,
+    }
+    # 재기동이 필요한 구조적 파라미터 (런타임 변경 거부). uris 는 별도 처리(연결 해제 시 허용).
+    _STRUCTURAL = ('cf_names', 'control_rate', 'emergency_stop_enabled')
+
+    def _on_set_params(self, params):
+        for p in params:
+            n = p.name
+            try:
+                if n == 'uris':
+                    # 라디오 URI 변경은 연결 해제 상태에서만(드론 수는 고정).
+                    new_uris = [str(v) for v in p.value]
+                    if any(d.connected for d in self.drones):
+                        return SetParametersResult(
+                            successful=False,
+                            reason='연결된 드론이 있어 uris 변경 불가 — 먼저 연결 해제')
+                    if len(new_uris) != len(self.drones):
+                        return SetParametersResult(
+                            successful=False,
+                            reason=f'uris 개수({len(new_uris)})가 드론 수'
+                                   f'({len(self.drones)})와 달라 변경 불가')
+                    for d, u in zip(self.drones, new_uris):
+                        d.uri = u
+                    continue
+                if n in self._STRUCTURAL:
+                    return SetParametersResult(
+                        successful=False,
+                        reason=f'{n} 은 재기동이 필요합니다 (런타임 변경 불가)')
+                if n in self._DYNAMIC_SCALARS:
+                    setattr(self, n, self._DYNAMIC_SCALARS[n](p.value))
+                elif n in ('boundary_x', 'boundary_y'):
+                    b = [float(v) for v in p.value]
+                    if len(b) != 2 or b[0] >= b[1]:
+                        return SetParametersResult(
+                            successful=False,
+                            reason=f'{n} 은 [min, max] (min<max) 이어야 함')
+                    setattr(self, n, b)
+                # 그 밖의 알 수 없는 파라미터는 조용히 수락
+            except Exception as e:
+                return SetParametersResult(successful=False, reason=str(e))
+        self.get_logger().info(
+            '런타임 파라미터 갱신: ' + ', '.join(p.name for p in params))
+        return SetParametersResult(successful=True)
 
     def _connect_all(self):
-        for drone in self.drones:
-            drone.connect()
-            time.sleep(0.5)
+        # 각 드론을 별도 스레드로 연결한다. 순차 연결은 드론당 Kalman 수렴
+        # 대기(최대 5s)·무장이 직렬로 쌓여 4대면 수십 초가 걸리고, 그 사이
+        # 먼저 붙은 드론만 명령을 받는 문제가 있었다. 스레드 시작만 0.5s씩
+        # 어긋내(라디오 동시 접속 폭주 방지) 이후 대기는 병렬로 겹치게 한다.
+        # 이미 연결된 드론은 건너뛴다(재연결 시).
+        self._connecting = True
+        try:
+            threads = []
+            for drone in self.drones:
+                if drone.connected:
+                    continue
+                t = threading.Thread(target=drone.connect, daemon=True)
+                t.start()
+                threads.append(t)
+                time.sleep(0.5)
+            for t in threads:
+                t.join()
+            ready = [d.prefix for d in self.drones if d.ready]
+            self.get_logger().info(
+                f'연결 시퀀스 종료 — 준비된 드론 {len(ready)}/{len(self.drones)}: {ready}')
+        finally:
+            self._connecting = False
 
     def _publish_loop(self):
         for drone in self.drones:

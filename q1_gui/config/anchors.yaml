@@ -1,0 +1,20 @@
+# UWB 앵커 좌표 — center-origin (박스 중앙 = 0,0), 박스 6.44 × 6.29 m.
+# Mission Control GUI 앵커 탭의 기본값. "저장" 시 이 파일이 갱신된다.
+#   DC08 SW / 109F SE / 4B24 NW / 568C NE  (uwb_sim_params.yaml 색 순서와 일치)
+anchors:
+  - id: DC08
+    x: -3.22
+    y: -3.145
+    z: 0.0
+  - id: '109F'
+    x: 3.22
+    y: -3.145
+    z: 0.0
+  - id: 4B24
+    x: -3.22
+    y: 3.145
+    z: 0.0
+  - id: 568C
+    x: 3.22
+    y: 3.145
+    z: 0.0

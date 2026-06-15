@@ -26,6 +26,7 @@ import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Point
 from nav_msgs.msg import Odometry
+from rcl_interfaces.msg import SetParametersResult
 from std_msgs.msg import String, ColorRGBA
 from visualization_msgs.msg import Marker, MarkerArray
 
@@ -52,6 +53,12 @@ class DroneFollowMeNode(Node):
         # 드론 자기 태그 ID (UWB world에서 자기 위치 참조용)
         # crazyflie_params.yaml의 enable_extpos=false일 때 필요.
         self.declare_parameter('self_tag_id', '2F99')
+        # UWB Δposition 으로 드론 본체 yaw_offset 추정 (시동 시 +X 정렬 보완용).
+        # min_move 이상 변위가 있을 때만 갱신 → max_age 안 지났으면 사용.
+        # min_move 작을수록 UWB 노이즈가 그대로 yaw 추정에 들어옴(부정확) →
+        # 너무 작게 잡지 말 것. 0.10~0.15 m 권장.
+        self.declare_parameter('uwb_heading_min_move', 0.15)
+        self.declare_parameter('uwb_heading_max_age', 5.0)
 
         self.drone_name = self.get_parameter('drone_name').value
         self.target_tag = self.get_parameter('target_tag_id').value
@@ -66,6 +73,8 @@ class DroneFollowMeNode(Node):
         self.safe_y = self.get_parameter('safe_zone_y').get_parameter_value().double_array_value
         self.min_takeoff_alt = self.get_parameter('min_takeoff_altitude').value
         self.self_tag = self.get_parameter('self_tag_id').value
+        self.uwb_heading_min_move = self.get_parameter('uwb_heading_min_move').value
+        self.uwb_heading_max_age = self.get_parameter('uwb_heading_max_age').value
 
         self.target_pos = None       # 사람 (x, y) UWB world
         self.target_qf = 0
@@ -73,7 +82,16 @@ class DroneFollowMeNode(Node):
         self._prev_target = None
 
         self.drone_pos = None        # 드론 로컬 odom (x, y, z) — cmd_pos 발행용
+        self.drone_odom_yaw = 0.0    # 드론 로컬 odom yaw (라디안)
         self.drone_uwb = None        # 드론 UWB world (x, y) — 사람과 거리 계산용
+        self._prev_drone_uwb = None  # 직전 UWB 위치 (heading 추정용)
+        self._prev_drone_odom_xy = None  # 직전 로컬 odom xy (heading 추정용)
+        # UWB world에서 본 드론 이동 방향 = world yaw.
+        # 같은 시점 로컬 odom 이동 방향 = local yaw.
+        # yaw_offset = uwb_heading - odom_heading
+        # → world delta를 local 프레임으로 회전할 때 사용.
+        self.yaw_offset = None
+        self.yaw_offset_t = 0.0
 
         # 토픽
         self.create_subscription(TagArray, 'q1/tags', self._tags_cb, 50)
@@ -90,10 +108,51 @@ class DroneFollowMeNode(Node):
         self.create_timer(1.0 / rate, self._control_loop)
         self.create_timer(0.2, self._publish_viz)
 
+        # 런타임 파라미터 변경 콜백 — GUI(Settings 탭)에서 추종 거리·고도 등을
+        # 비행 중 즉시 튜닝. 제어 루프가 매번 self.<attr> 를 읽으므로 attr 갱신만으로 반영.
+        self.add_on_set_parameters_callback(self._on_set_params)
+
         self.get_logger().info(
             f'drone_follow_me 시작 — 드론={self.drone_name} 타겟={self.target_tag} '
             f'거리={self.follow_dist}m 고도={self.altitude}m '
             f'안전영역 X{list(self.safe_x)} Y{list(self.safe_y)}')
+
+    # --- 런타임 파라미터 ---
+
+    # 파라미터 이름 → (인스턴스 속성, 캐스팅). 제어 루프가 live 로 읽는 값만.
+    _DYNAMIC = {
+        'follow_distance': ('follow_dist', float),
+        'hold_band': ('hold_band', float),
+        'follow_altitude': ('altitude', float),
+        'min_quality': ('min_quality', int),
+        'max_jump_m': ('max_jump', float),
+        'timeout_sec': ('timeout', float),
+        'target_tag_id': ('target_tag', str),
+        'self_tag_id': ('self_tag', str),
+        'min_takeoff_altitude': ('min_takeoff_alt', float),
+        'uwb_heading_min_move': ('uwb_heading_min_move', float),
+        'uwb_heading_max_age': ('uwb_heading_max_age', float),
+    }
+
+    def _on_set_params(self, params):
+        for p in params:
+            n = p.name
+            try:
+                if n in ('drone_name', 'update_rate'):
+                    return SetParametersResult(
+                        successful=False, reason=f'{n} 은 재기동이 필요합니다')
+                if n in self._DYNAMIC:
+                    attr, cast = self._DYNAMIC[n]
+                    setattr(self, attr, cast(p.value))
+                elif n == 'safe_zone_x':
+                    self.safe_x = [float(v) for v in p.value]
+                elif n == 'safe_zone_y':
+                    self.safe_y = [float(v) for v in p.value]
+            except Exception as e:
+                return SetParametersResult(successful=False, reason=str(e))
+        self.get_logger().info(
+            '런타임 파라미터 갱신: ' + ', '.join(p.name for p in params))
+        return SetParametersResult(successful=True)
 
     # --- 콜백 ---
 
@@ -115,11 +174,52 @@ class DroneFollowMeNode(Node):
             elif tag.id == self.self_tag:
                 if tag.quality < self.min_quality:
                     continue
-                self.drone_uwb = (float(tag.x), float(tag.y))
+                new_uwb = (float(tag.x), float(tag.y))
+                self._update_yaw_offset(new_uwb)
+                self.drone_uwb = new_uwb
+
+    def _update_yaw_offset(self, new_uwb):
+        """UWB 위치 변화와 같은 구간 로컬 odom 변화로 yaw_offset 추정.
+
+        두 프레임에서의 이동 벡터 방향 차이가 yaw_offset.
+        """
+        if self.drone_pos is None:
+            return
+        prev_uwb = self._prev_drone_uwb
+        prev_odom = self._prev_drone_odom_xy
+        if prev_uwb is None or prev_odom is None:
+            self._prev_drone_uwb = new_uwb
+            self._prev_drone_odom_xy = (self.drone_pos[0], self.drone_pos[1])
+            return
+
+        d_uwb = math.hypot(new_uwb[0] - prev_uwb[0], new_uwb[1] - prev_uwb[1])
+        d_odom = math.hypot(self.drone_pos[0] - prev_odom[0],
+                            self.drone_pos[1] - prev_odom[1])
+        # 둘 다 충분히 움직였을 때만 yaw_offset 갱신.
+        if d_uwb < self.uwb_heading_min_move or d_odom < self.uwb_heading_min_move:
+            return
+
+        uwb_yaw = math.atan2(new_uwb[1] - prev_uwb[1],
+                             new_uwb[0] - prev_uwb[0])
+        odom_yaw = math.atan2(self.drone_pos[1] - prev_odom[1],
+                              self.drone_pos[0] - prev_odom[0])
+        # 두 방향의 차이를 -pi..pi 범위로 정규화
+        diff = uwb_yaw - odom_yaw
+        diff = math.atan2(math.sin(diff), math.cos(diff))
+        self.yaw_offset = diff
+        self.yaw_offset_t = time.time()
+        # 다음 추정용으로 prev 갱신
+        self._prev_drone_uwb = new_uwb
+        self._prev_drone_odom_xy = (self.drone_pos[0], self.drone_pos[1])
 
     def _odom_cb(self, msg: Odometry):
         p = msg.pose.pose.position
         self.drone_pos = (float(p.x), float(p.y), float(p.z))
+        # quaternion → yaw (Z-axis rotation only)
+        q = msg.pose.pose.orientation
+        siny_cosp = 2.0 * (q.w * q.z + q.x * q.y)
+        cosy_cosp = 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
+        self.drone_odom_yaw = math.atan2(siny_cosp, cosy_cosp)
 
     # --- 제어 ---
 
@@ -171,13 +271,27 @@ class DroneFollowMeNode(Node):
             return
 
         # UWB world 목표 → 드론 로컬 프레임 변환
-        # delta = goal_uwb - drone_uwb (UWB에서 가야 할 변위)
-        # local_goal = drone_local + delta (로컬 프레임에서 같은 변위)
-        # ※ 회전은 무시 (드론이 시작 시 UWB +X 방향을 향한다고 가정)
-        delta_x = goal_uwb_x - dux
-        delta_y = goal_uwb_y - duy
-        cmd_x = self.drone_pos[0] + delta_x
-        cmd_y = self.drone_pos[1] + delta_y
+        # delta_world = goal_uwb - drone_uwb
+        # yaw_offset = uwb world frame yaw - drone local odom yaw
+        # delta_local = R(-yaw_offset) @ delta_world
+        # (yaw_offset 모르면 0으로 가정 = A 시동 정렬에만 의존)
+        delta_x_world = goal_uwb_x - dux
+        delta_y_world = goal_uwb_y - duy
+
+        now = time.time()
+        if (self.yaw_offset is not None
+                and (now - self.yaw_offset_t) < self.uwb_heading_max_age):
+            yo = self.yaw_offset
+            heading_src = f'UWB(yaw_off={math.degrees(yo):+.1f}°)'
+        else:
+            yo = 0.0
+            heading_src = 'A_only'
+        cos_o, sin_o = math.cos(-yo), math.sin(-yo)
+        delta_x_local = cos_o * delta_x_world - sin_o * delta_y_world
+        delta_y_local = sin_o * delta_x_world + cos_o * delta_y_world
+
+        cmd_x = self.drone_pos[0] + delta_x_local
+        cmd_y = self.drone_pos[1] + delta_y_local
 
         cmd = Point()
         cmd.x = cmd_x
@@ -185,7 +299,8 @@ class DroneFollowMeNode(Node):
         cmd.z = self.altitude
         self.cmd_pub.publish(cmd)
         self._publish_status(
-            f'FOLLOW d={dist:.2f}m UWB→({goal_uwb_x:.2f},{goal_uwb_y:.2f}) '
+            f'FOLLOW[{heading_src}] d={dist:.2f}m '
+            f'UWB→({goal_uwb_x:.2f},{goal_uwb_y:.2f}) '
             f'local→({cmd_x:.2f},{cmd_y:.2f},{self.altitude:.2f})')
 
     # --- 시각화 ---

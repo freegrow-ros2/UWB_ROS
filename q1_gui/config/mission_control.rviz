@@ -1,0 +1,127 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Tool Properties
+    Name: Tool Properties
+  - Class: rviz_common/Views
+    Name: Views
+
+Visualization Manager:
+  Class: ""
+  Displays:
+    # 바닥 그리드 (1m 간격, center-origin 박스 6.44 x 6.29 m 커버)
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Value: true
+      Cell Size: 1
+      Plane Cell Count: 8
+      Reference Frame: world
+      Line Style:
+        Value: Lines
+      Color: 100; 100; 100
+
+    # TF 프레임 (드라이버: odom -> cfN/base_link, launch 의 world->odom static)
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Value: true
+      Show Arrows: false
+      Show Names: true
+      Frame Timeout: 15
+
+    # UWB 앵커 + 비행 박스 마커 (GUI 앵커 탭 '발행' → /q1/anchors/markers)
+    - Class: rviz_default_plugins/MarkerArray
+      Name: UWB Anchors + Box
+      Value: true
+      Topic:
+        Value: /q1/anchors/markers
+
+    # 팔로우 모드 시각화 (drone_follow_me → /follow_me/markers)
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Follow-Me
+      Value: true
+      Topic:
+        Value: /follow_me/markers
+
+    # 사람/타겟 태그 점
+    - Class: rviz_default_plugins/PointStamped
+      Name: Robot Tag
+      Value: true
+      Topic:
+        Value: /q1/tag/point
+      Color: 0; 200; 255
+      Radius: 0.10
+
+    # 드론 odom (cf1~cf4)
+    - Class: rviz_default_plugins/Odometry
+      Name: cf1 Odometry
+      Value: true
+      Topic:
+        Value: /cf1/odom
+      Position Tolerance: 0.05
+      Angle Tolerance: 0.1
+      Keep: 1
+      Shape:
+        Value: Arrow
+        Color: 50; 200; 50
+        Shaft Length: 0.15
+        Head Length: 0.05
+    - Class: rviz_default_plugins/Odometry
+      Name: cf2 Odometry
+      Value: true
+      Topic:
+        Value: /cf2/odom
+      Keep: 1
+      Shape:
+        Value: Arrow
+        Color: 200; 200; 50
+    - Class: rviz_default_plugins/Odometry
+      Name: cf3 Odometry
+      Value: true
+      Topic:
+        Value: /cf3/odom
+      Keep: 1
+      Shape:
+        Value: Arrow
+        Color: 50; 200; 200
+    - Class: rviz_default_plugins/Odometry
+      Name: cf4 Odometry
+      Value: true
+      Topic:
+        Value: /cf4/odom
+      Keep: 1
+      Shape:
+        Value: Arrow
+        Color: 200; 50; 200
+
+    # 마지막 클릭 지점 (클릭-투-고 피드백)
+    - Class: rviz_default_plugins/PointStamped
+      Name: Last Click
+      Value: true
+      Topic:
+        Value: /clicked_point
+      Color: 255; 50; 50
+      Radius: 0.18
+
+  Global Options:
+    Fixed Frame: world
+    Frame Rate: 30
+  Value: true
+
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+    - Class: rviz_default_plugins/PublishPoint
+      Single click: true
+      Topic:
+        Value: /clicked_point
+
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: TopDownOrtho
+      Scale: 80
+      X: 0.0
+      Y: 0.0

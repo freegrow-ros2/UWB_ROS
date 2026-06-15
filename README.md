@@ -6,6 +6,128 @@ TurtleBot3 지상 로봇, Crazyflie 드론, Gazebo 시뮬레이션을 하나의 
 
 ---
 
+## 🚨 최근 변경 사항 (Changelog)
+
+### 2026-06-15 — Mission Control GUI (`q1_gui`)
+
+cfclient 풍 통합 운용 GUI 추가. 환경(실기/Gazebo/Isaac) 실행, 실기 라디오 설정 + 연결 버튼,
+모드(호버/팔로우/군집) 선택 실행, 수동/키보드 조종, 기체 정보(자이로·배터리·라디오), 설정
+편집(저장/런타임 적용), 앵커 편집·발행, GUI 관리 RViz(환경별 자동 표시/숨김), 토스트/소리
+알림, 더블클릭 데스크톱 아이콘. 드라이버에 런타임 파라미터 콜백·연결 서비스·기체 정보 토픽
+(`/cfN/imu`·`/cfN/battery_state`·`/cfN/radio`) 추가. 자세한 사용법: [docs/mission_control_gui.md](docs/mission_control_gui.md).
+
+```bash
+ros2 launch q1_gui mission_control.launch.py
+# 환경 탭 → 실기/Gazebo/Isaac 시작 → (실기) 연결 탭에서 연결 → 모드/조종
+```
+
+### 2026-05-28 — Isaac Sim 4.5 Phase 0 + `q1_isaac_sim` 패키지
+
+NVIDIA Isaac Sim 4.5(드라이버 550) 헤드리스 부팅, ROS2 Humble bridge 외부 검증,
+신규 패키지 `q1_isaac_sim` 스켈레톤 build/install 통과. Phase 1(자산 USD 포팅) 진입 가능 상태.
+
+검증된 토픽 (외부 `ros2 topic` 셸에서 60Hz로 수신):
+- `/clock` 60 Hz
+- `/tf` 138 Hz (world → /World/Cube, /World/Camera)
+- `/isaac/camera/image_raw` 69 Hz (320×240 rgb)
+- `/isaac/camera/camera_info` (plumb_bob, fx=fy=763, frame_id=isaac_camera)
+
+발견된 두 가지 운영상 핵심:
+1. **환경 정렬** — `RMW_IMPLEMENTATION=rmw_fastrtps_cpp` + `ROS_LOCALHOST_ONLY=1` +
+   FastDDS UDPv4-only XML + 시스템 `/opt/ros/humble` rclpy를 `PYTHONPATH`에 넣어 Isaac이
+   호스트와 같은 FastDDS를 사용하게. conda activate 직후에 PYTHONPATH 재설정 필요
+   (activate hook이 unset).
+2. **OmniGraph evaluation invariant** — `SimulationContext.step()`만으로는 OmniGraph가
+   evaluate 안 되어 모든 ROS2 publisher 노드가 침묵. 매 step마다 **`app.update()` 동반 호출 필수**.
+   이게 없으면 publisher endpoint는 `ros2 topic list`에 보이지만 데이터가 wire로 안 나감.
+
+```bash
+# 빠른 검증
+colcon build --packages-select q1_isaac_sim --symlink-install
+source install/setup.bash
+$(ros2 pkg prefix q1_isaac_sim)/share/q1_isaac_sim/scripts/run_isaac_with_ros2.sh \
+    -m q1_isaac_sim.demos.publish_camera_tf --duration 30
+# 다른 셸에서
+export ROS_LOCALHOST_ONLY=1
+ros2 topic hz /isaac/camera/image_raw
+```
+
+### 2026-05-07 (저녁) — 시뮬 좌표계를 center-origin으로 (현재 적용)
+
+박스 중앙 = (0, 0), 앵커 4개가 각 꼭짓점에 위치. UWB 시스템에서 흔한 대칭 좌표계로,
+follow_me circle / swarm formation / geofence 4분면이 자연스럽게 표현됨.
+
+| 항목 | 좌표 (center-origin) |
+|---|---|
+| 박스 크기 | 6.44 × 6.29 m |
+| 원점 | **박스 중앙 (0, 0)** |
+| DC08 (RED) | **(-3.22, -3.145, 0)** SW corner |
+| 109F (GREEN) | **(+3.22, -3.145, 0)** SE corner |
+| 4B24 (YELLOW) | **(-3.22, +3.145, 0)** NW corner |
+| 568C (BLUE) | **(+3.22, +3.145, 0)** NE corner |
+| 비행 envelope (0.3m 인셋) | x∈[-2.92, +2.92], y∈[-2.845, +2.845] |
+| 드론 5대 시작 | (-2,-2), (-1,-2), (0,-2), (1,-2), (2,-2) |
+| TurtleBot 기본 | (0, 0) 원점 |
+| Formation/circle 중심 | (0, 0) |
+
+스모크 테스트 3개 시나리오 모두 재통과 (48.6s). 자세히 → [`q1_uwb_sim/MIGRATION.md` §2.7](q1_uwb_sim/MIGRATION.md).
+
+### 2026-05-07 (오후) — 시뮬 좌표계 실제 박스 크기 정렬 (1단계)
+
+이전 9 × 7 m 임의 박스 → 실제 6.44 × 6.29 m로. 이 단계에선 코너 원점이었음.
+저녁에 center-origin으로 다시 이동(위 항목).
+
+### 2026-05-07 — Gazebo Harmonic 마이그레이션 + 드론 군집 시뮬 검증
+
+`q1_uwb_sim` 패키지를 Gazebo Classic 11에서 Gazebo Harmonic(`gz-sim 8` + `ros_gz_*`)로 이식.
+TurtleBot 단독, 드론 5대 군집, 통합 시나리오 3개 모두 헤드리스 pytest 통과 (47.8 s).
+
+자세한 작업 내역, 테스트 방법, 향후 할 일 — **[`q1_uwb_sim/MIGRATION.md`](q1_uwb_sim/MIGRATION.md)**
+
+핵심 변경:
+- **신규 launch**: `swarm_gazebo.launch.py` (드론 5대 군집 + 자동 formation), `integrated.launch.py` (TurtleBot + 드론 같은 월드)
+- **신규 노드**: `gz_spawner` (Harmonic 스폰 + `/cfN/odom`→gz `set_pose` 동기화), `gz_pose_sync` (sync 단독)
+- **신규 bridge YAML**: `turtlebot_bridge.yaml`, `drone_bridge.yaml`, `integrated_bridge.yaml`
+- **신규 테스트**: `q1_uwb_sim/test/test_smoke.py` (3개 시나리오 자동 검증)
+- 월드 SDF 1.6 → 1.10, `libgazebo_ros_*` → `gz-sim-*-system` 시스템 플러그인
+
+```bash
+# 빠른 검증
+source install/setup.bash
+pytest-3 -p no:anyio -xvs src/UWB_ROS/q1_uwb_sim/test/test_smoke.py
+
+# 군집 데모
+ros2 launch q1_uwb_sim swarm_gazebo.launch.py
+
+# 통합 데모
+ros2 launch q1_uwb_sim integrated.launch.py
+```
+
+### 2026-05-06 — RViz 클릭→이동 브리지 + 클릭 도구
+
+`q1_gateway` 패키지에 RViz Publish Point 도구를 cmd_pos / goto / follow_me_manual_target으로 변환하는
+`click_bridge` 노드 추가. 드론은 클릭 후 터미널에서 고도 입력하는 방식.
+
+```bash
+# 터미널 A: RViz 프리셋 (Fixed Frame=world)
+ros2 launch q1_gateway click_to_go.launch.py
+
+# 터미널 B (드론): 클릭 → 고도 입력 → /cf1/cmd_pos
+ros2 run q1_gateway click_bridge \
+  --ros-args -p target_topic:=/cf1/cmd_pos -p prompt_altitude:=true
+
+# 터미널 B' (TurtleBot): 클릭 즉시 발행
+ros2 run q1_gateway click_bridge \
+  --ros-args -p target_topic:=/goal_pos -p prompt_altitude:=false
+```
+
+### 2026-04-30 — hover/follow-me/swarm 모드 + UWB goto
+
+Crazyflie hover.launch.py / drone_follow_me.launch.py / swarm.launch.py + `tag_extpos_node` (UWB→external_position 변환,
+LPF/outlier 필터). TurtleBot `goto_node` (UWB world 좌표 자율 주행). 게이트웨이 per-tag LPF + 알려진 tag ID 보정.
+
+---
+
 ## 시스템 아키텍처
 
 ```
@@ -43,6 +165,8 @@ TurtleBot3 지상 로봇, Crazyflie 드론, Gazebo 시뮬레이션을 하나의 
 | `q1_crazyflie` | Crazyflie 2.1 + Flow deck 드라이버, UWB extpos, Follow-Me, 군집, Bitcraze gz 어댑터 | ament_python | 7 |
 | `q1_turtlebot` | TurtleBot3 Burger UWB 측위, Follow-Me, Geofence | ament_python | 4 |
 | `q1_uwb_sim` | Gazebo Classic 기반 UWB 시뮬레이션 (자체 Python dynamics) | ament_python | 16 |
+| `q1_isaac_sim` | NVIDIA Isaac Sim 4.5 포팅 자리 + ROS2 bridge wrapper / demos | ament_python | (demos) |
+| `q1_gui` | Mission Control GUI (환경/연결/모드/조종/설정/앵커) + GUI 관리 RViz | ament_python | 1 |
 | `ros_gz_crazyflie_*` | **(외부)** Bitcraze 공식 Gazebo Harmonic 통합 (3개 패키지) | ament_python | 1 |
 
 ---
@@ -381,6 +505,20 @@ UWB_ROS/
 │   │   └── odom_uwb_compare.launch.py
 │   └── docs/                        # 개발 문서 (docx 생성)
 │
+├── q1_isaac_sim/                   # NVIDIA Isaac Sim 4.5 포팅 자리
+│   ├── q1_isaac_sim/
+│   │   ├── ros2_env.py             # env 검증 + bridge enable 헬퍼
+│   │   └── demos/
+│   │       ├── publish_clock.py    # /clock publisher 데모 (-m q1_isaac_sim.demos.publish_clock)
+│   │       └── publish_camera_tf.py # /clock + /tf + camera image/info 데모
+│   ├── scripts/
+│   │   ├── run_isaac_with_ros2.sh  # env wrapper (필수 환경변수 자동 설정)
+│   │   └── fastdds_udp_only.xml    # FastDDS UDPv4-only profile
+│   ├── launch/                     # (Phase 1에서 채울 자리)
+│   ├── usd/                        # (q1_uwb 자산 USD 포팅 자리)
+│   ├── package.xml
+│   └── setup.py
+│
 ├── q1_uwb_sim/                      # Gazebo UWB 시뮬레이션
 │   ├── q1_uwb_sim/                  # Python 노드 (16개)
 │   │   ├── uwb_sim_node.py          # UWB 측위 시뮬레이션
@@ -638,7 +776,93 @@ ros2 run q1_crazyflie pos_to_twist --ros-args \
 | 위치비행 | ✅ 목표 (1,0,1) → 실측 (0.96, 0.008, 0.96), 오차 ~5cm |
 | 사람 추종 | ✅ 사람 원형 이동(반경 2m) 시 거리 1.67~1.70m 유지, z=0.69m |
 
-### 4. Gazebo 시뮬레이션 (하드웨어 불필요)
+### 4. Isaac Sim 4.5 + ROS2 bridge (Phase 0, headless)
+
+NVIDIA Isaac Sim에서 OmniGraph로 ROS2 토픽을 publish하고 호스트의 `ros2 topic`로 검증.
+
+#### 4-0. 사전 요건
+
+- NVIDIA 드라이버 **550** (드라이버 595는 Isaac Sim 4.5 startup 중 viewport segfault — 본 환경에서 재현됨)
+- Miniforge3 base + `isaaclab` conda env에 `pip install isaacsim[all,extscache]==4.5.0`
+- IsaacLab clone: `git clone https://github.com/isaac-sim/IsaacLab $HOME/IsaacLab` 후 `./isaaclab.sh -i` (한 번)
+- ROS2 Humble (`/opt/ros/humble`)
+- conda env activate hook에 `unset PYTHONPATH`, `PYTHONNOUSERSITE=1`, `OMNI_KIT_ACCEPT_EULA=YES`
+  (`$HOME/miniforge3/envs/isaaclab/etc/conda/activate.d/ros2_isolate.sh`)
+
+#### 4-1. 빌드
+
+```bash
+cd ~/ros2_ws
+colcon build --packages-select q1_isaac_sim --symlink-install
+source install/setup.bash
+```
+
+#### 4-2. /clock 빠른 확인
+
+```bash
+# 터미널 A — Isaac Sim publisher (30 s 자동 종료)
+$(ros2 pkg prefix q1_isaac_sim)/share/q1_isaac_sim/scripts/run_isaac_with_ros2.sh \
+    -m q1_isaac_sim.demos.publish_clock --duration 30
+
+# 터미널 B — 외부 검증 (셸 환경 동기화 필수: ROS_LOCALHOST_ONLY=1)
+source /opt/ros/humble/setup.bash
+export ROS_LOCALHOST_ONLY=1
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+export FASTRTPS_DEFAULT_PROFILES_FILE=$(ros2 pkg prefix q1_isaac_sim)/share/q1_isaac_sim/scripts/fastdds_udp_only.xml
+ros2 daemon stop   # 이전 환경의 daemon이 남아 있으면 한 번 비움
+ros2 topic hz /clock        # ~60 Hz
+ros2 topic echo /clock --once
+```
+
+#### 4-3. /tf + camera image/info 데모
+
+```bash
+# 터미널 A
+$(ros2 pkg prefix q1_isaac_sim)/share/q1_isaac_sim/scripts/run_isaac_with_ros2.sh \
+    -m q1_isaac_sim.demos.publish_camera_tf --duration 60
+
+# 터미널 B (위와 동일한 환경 export 상태에서)
+ros2 topic list
+ros2 topic hz /tf                            # ~138 Hz
+ros2 topic hz /isaac/camera/image_raw        # ~69 Hz
+ros2 topic echo /isaac/camera/camera_info --once
+```
+
+#### 4-4. 직접 Python 스크립트를 wrapper로 돌리기
+
+자체 SimulationApp 스크립트를 만들 때 ROS2 토픽을 외부로 빼고 싶으면 wrapper로 호출:
+
+```bash
+$(ros2 pkg prefix q1_isaac_sim)/share/q1_isaac_sim/scripts/run_isaac_with_ros2.sh \
+    /path/to/your_script.py [args...]
+```
+
+스크립트 안 필수 패턴 (`q1_isaac_sim/demos/publish_clock.py` 참고):
+```python
+from q1_isaac_sim.ros2_env import assert_env, enable_bridge
+assert_env()                       # 환경변수 미설정 시 즉시 fail
+from isaacsim import SimulationApp
+app = SimulationApp({"headless": True})
+enable_bridge()                    # isaacsim.ros2.bridge 활성화
+# ... OmniGraph 구성 ...
+sim.reset(); sim.play()
+omni.timeline.get_timeline_interface().play()
+while ...:
+    sim.step(render=False)
+    app.update()                   # ← 반드시 호출, 안 그러면 publisher 침묵
+```
+
+#### 4-5. 트러블슈팅
+
+| 증상 | 원인 / 해결 |
+|---|---|
+| `ros2 topic list`에는 보이는데 `echo`가 무응답 | publisher가 `app.update()` 누락 → 매 step 함께 호출 |
+| Isaac Sim startup 중 viewport segfault | NVIDIA 드라이버 595 사용 중 → 550으로 다운그레이드 |
+| `RuntimeError: Isaac Sim ROS2 env is not prepared` | wrapper 없이 직접 `python script.py` 실행 → 항상 `run_isaac_with_ros2.sh` 통해 호출 |
+| `Could not import system rclpy` | wrapper가 conda activate 후 PYTHONPATH 복원에 실패 → wrapper 6단계 export 확인 |
+| 외부 echo에서 endpoint 매칭은 되는데 데이터 안 옴 | publisher와 subscriber 양쪽에 `ROS_LOCALHOST_ONLY=1` + 같은 FastDDS XML profile 지정 |
+
+### 5. Gazebo 시뮬레이션 (하드웨어 불필요)
 
 ```bash
 # 기본 UWB 시뮬레이션 (로봇 + 앵커 4개)
