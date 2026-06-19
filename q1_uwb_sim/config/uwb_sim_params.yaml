@@ -1,10 +1,12 @@
 q1_uwb_sim:
   ros__parameters:
-    # Anchor positions [x, y, z] in metres (room corners, mounted at 2 m height)
-    anchor0: [-4.5, -3.5, 2.0]   # red
-    anchor1: [ 4.5, -3.5, 2.0]   # green
-    anchor2: [ 4.5,  3.5, 2.0]   # blue
-    anchor3: [-4.5,  3.5, 2.0]   # yellow
+    # Anchor positions [x, y, z] in metres — center-origin (2026-05-07).
+    # 박스 6.44 × 6.29 m, 4 코너에 anchor, **박스 중앙 = (0, 0)**.
+    #   DC08 SW / 109F SE / 4B24 NW / 568C NE
+    anchor0: [-3.22, -3.145, 0.00]   # red    DC08
+    anchor1: [ 3.22, -3.145, 0.00]   # green  109F
+    anchor2: [-3.22,  3.145, 0.00]   # yellow 4B24
+    anchor3: [ 3.22,  3.145, 0.00]   # blue   568C
 
     # Gaussian range noise standard deviation (metres)
     range_noise_std: 0.05

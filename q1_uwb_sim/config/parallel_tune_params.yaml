@@ -4,8 +4,9 @@
 crazyflie_sim:
   ros__parameters:
     num_drones: 5
+    # 박스 안 한 줄 (y=-2.0), 1m 간격, center-origin
     start_x: [-2.0, -1.0, 0.0, 1.0, 2.0]
-    start_y: [0.0, 0.0, 0.0, 0.0, 0.0]
+    start_y: [-2.0, -2.0, -2.0, -2.0, -2.0]
     sim_rate: 50.0
     reached_threshold: 0.05
     # CF2.1 강체 파라미터
@@ -43,10 +44,10 @@ crazyflie_sim:
 uwb_drone_sim:
   ros__parameters:
     num_drones: 5
-    anchor0: [-4.5, -3.5, 2.0]
-    anchor1: [ 4.5, -3.5, 2.0]
-    anchor2: [ 4.5,  3.5, 2.0]
-    anchor3: [-4.5,  3.5, 2.0]
+    anchor0: [-3.22, -3.145, 0.00]
+    anchor1: [ 3.22, -3.145, 0.00]
+    anchor2: [-3.22,  3.145, 0.00]
+    anchor3: [ 3.22,  3.145, 0.00]
     range_noise_std: 0.10
     tag_prefix: "DEV_TAG_"
     pan_id: "0001"

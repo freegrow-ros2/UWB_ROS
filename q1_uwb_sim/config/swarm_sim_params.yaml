@@ -4,6 +4,7 @@
 crazyflie_sim:
   ros__parameters:
     num_drones: 3
+    # 박스 중앙 (0, 0) 주변 삼각 배치 — center-origin
     start_x: [-0.5, 0.5, 0.0]
     start_y: [-0.5, -0.5, 0.5]
     sim_rate: 50.0
@@ -39,10 +40,11 @@ crazyflie_sim:
 uwb_drone_sim:
   ros__parameters:
     num_drones: 3
-    anchor0: [-4.5, -3.5, 2.0]
-    anchor1: [ 4.5, -3.5, 2.0]
-    anchor2: [ 4.5,  3.5, 2.0]
-    anchor3: [-4.5,  3.5, 2.0]
+    # 박스 4코너 (center-origin)
+    anchor0: [-3.22, -3.145, 0.00]   # DC08 red
+    anchor1: [ 3.22, -3.145, 0.00]   # 109F green
+    anchor2: [-3.22,  3.145, 0.00]   # 4B24 yellow
+    anchor3: [ 3.22,  3.145, 0.00]   # 568C blue
     range_noise_std: 0.10
     tag_prefix: "DEV_TAG_"
     pan_id: "0001"

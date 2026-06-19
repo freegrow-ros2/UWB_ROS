@@ -1,3 +1,6 @@
+# AGV geofence zones — center-origin (2026-05-07).
+# 박스 x∈[-3.22,+3.22], y∈[-3.145,+3.145].
+
 geofence_node:
   ros__parameters:
     check_rate: 10.0
@@ -9,49 +12,49 @@ geofence_node:
       - charging_station
       - work_area
 
-    # ── Forbidden: 진입 즉시 정지 ──
+    # ── Forbidden: 진입 즉시 정지 ── (NE corner)
     danger_zone:
       type: "forbidden"
-      x_min: 3.5
-      x_max: 4.8
-      y_min: 2.5
-      y_max: 3.8
+      x_min: 1.8
+      x_max: 3.0
+      y_min: 1.8
+      y_max: 3.0
       label: "위험 구역"
 
-    # ── Slowdown: 보행자 구역, 속도 50% 제한 ──
+    # ── Slowdown: 보행자 구역, 속도 50% 제한 ── (center)
     pedestrian_area:
       type: "slowdown"
-      x_min: -2.0
-      x_max: 2.0
-      y_min: -1.5
-      y_max: 1.5
+      x_min: -1.5
+      x_max: 1.5
+      y_min: -0.5
+      y_max: 1.0
       speed_limit: 0.5
       label: "보행자 구역"
 
-    # ── Slowdown: 적재 구역, 속도 30% 제한 ──
+    # ── Slowdown: 적재 구역, 속도 30% 제한 ── (NW)
     loading_bay:
       type: "slowdown"
-      x_min: -4.5
-      x_max: -2.5
-      y_min: 2.0
-      y_max: 3.5
+      x_min: -3.0
+      x_max: -1.5
+      y_min: 1.5
+      y_max: 3.0
       speed_limit: 0.3
       label: "적재 구역"
 
-    # ── Allowed: 충전소 (정보 표시) ──
+    # ── Allowed: 충전소 ── (SW corner)
     charging_station:
       type: "allowed"
-      x_min: -4.5
-      x_max: -3.0
-      y_min: -3.5
-      y_max: -2.0
+      x_min: -3.0
+      x_max: -1.5
+      y_min: -3.0
+      y_max: -1.5
       label: "충전소"
 
-    # ── Warn: 작업 구역, 경고만 ──
+    # ── Warn: 작업 구역 ── (SE corner)
     work_area:
       type: "warn"
-      x_min: 2.0
-      x_max: 4.5
-      y_min: -3.5
-      y_max: -1.0
+      x_min: 1.5
+      x_max: 3.0
+      y_min: -3.0
+      y_max: -1.5
       label: "작업 구역"

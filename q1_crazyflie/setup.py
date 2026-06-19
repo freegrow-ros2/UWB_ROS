@@ -30,6 +30,7 @@ setup(
             'tag_extpos = q1_crazyflie.tag_extpos_node:main',
             'drone_follow_me = q1_crazyflie.drone_follow_me_node:main',
             'swarm_controller = q1_crazyflie.swarm_controller_node:main',
+            'swarm_hover_demo = q1_crazyflie.swarm_hover_demo_node:main',
             'pos_to_twist = q1_crazyflie.pos_to_twist_node:main',
         ],
     },

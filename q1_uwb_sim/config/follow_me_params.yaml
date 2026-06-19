@@ -24,6 +24,7 @@ target_tag_sim:
 
     # ── Movement ──
     radius: 2.5                   # circular path radius (m)
+    # 박스 중앙 = 원점 (center-origin: x∈[-3.22,+3.22], y∈[-3.145,+3.145])
     center_x: 0.0
     center_y: 0.0
     speed: 0.3                    # angular speed (rad/s)

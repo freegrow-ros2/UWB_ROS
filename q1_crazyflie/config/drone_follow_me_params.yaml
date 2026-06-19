@@ -2,6 +2,7 @@ drone_follow_me:
   ros__parameters:
     drone_name: "cf1"
     target_tag_id: "1E52"      # 사람 태그 ID (turtlebot follow_me와 동일)
+    self_tag_id: "2F99"        # 드론 자신의 UWB 태그 (UWB world 위치 참조용)
 
     follow_distance: 0.5        # m, 사람으로부터 유지 거리
     hold_band: 0.10             # m, 거리 오차 이내면 cmd 미발행 (떨림 방지)
@@ -17,3 +18,9 @@ drone_follow_me:
     safe_zone_y: [0.3, 6.0]
 
     min_takeoff_altitude: 0.15  # 이보다 낮으면 추종 안 함 (이륙 전)
+
+    # UWB Δposition heading 추정 (시동 시 +X 정렬을 자동 보완).
+    # 드론과 UWB가 동시에 min_move 이상 움직였을 때만 yaw_offset 갱신,
+    # max_age 안 지났으면 그 보정값을 cmd_pos 회전 변환에 사용.
+    uwb_heading_min_move: 0.15
+    uwb_heading_max_age: 5.0

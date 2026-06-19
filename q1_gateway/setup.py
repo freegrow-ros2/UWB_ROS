@@ -26,6 +26,7 @@ setup(
             'serial_tag = q1_gateway.serial_tag_node:main',
             'serial_listener = q1_gateway.serial_listener_node:main',
             'mqtt_bridge = q1_gateway.mqtt_bridge_node:main',
+            'click_bridge = q1_gateway.click_to_cmdpos_bridge_node:main',
         ],
     },
 )

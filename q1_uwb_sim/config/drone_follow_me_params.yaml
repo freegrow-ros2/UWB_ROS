@@ -7,6 +7,7 @@ target_tag_sim:
     gateway_id: "SIM_GW"
     mode: "circle"
     radius: 2.5
+    # 박스 중앙 = 원점 (center-origin)
     center_x: 0.0
     center_y: 0.0
     speed: 0.3            # rad/s

@@ -65,10 +65,19 @@ class FollowMeNode(Node):
         self.target_pos = None
         self.robot_qf = 0
         self.target_qf = 0
-        self.robot_yaw = 0.0
+        self.robot_yaw = 0.0          # /odom yaw (로봇 로컬 프레임)
+        self.uwb_heading = None       # UWB 움직임으로부터 추정된 heading (UWB world)
+        self.uwb_heading_t = 0.0
+        self.uwb_heading_max_age = 3.0
+        self.uwb_heading_min_move = 0.05
         self.last_target_time = 0.0
         self.state = self.IDLE
         self._lock = threading.Lock()
+
+        # 수동 타겟 주입 (q1/tags의 1E52 대신 외부에서 좌표 주입)
+        self.manual_target = None     # (x, y) UWB world
+        self.manual_target_t = 0.0
+        self.manual_target_timeout = 5.0  # 초
 
         # 이전 위치 (점프 필터용)
         self._prev_robot = None
@@ -85,6 +94,8 @@ class FollowMeNode(Node):
 
         # 구독
         self.create_subscription(Odometry, '/odom', self._odom_cb, 10)
+        self.create_subscription(
+            Point, '/follow_me/manual_target', self._manual_target_cb, 1)
 
         # 발행
         self.pub_cmd = self.create_publisher(Twist, '/cmd_vel', 10)
@@ -156,11 +167,15 @@ class FollowMeNode(Node):
 
         with self._lock:
             if tag_id == self.robot_tag:
-                if self._prev_robot is not None:
-                    jump = math.sqrt((x - self._prev_robot[0])**2 +
-                                     (y - self._prev_robot[1])**2)
+                prev = self._prev_robot
+                if prev is not None:
+                    jump = math.sqrt((x - prev[0])**2 + (y - prev[1])**2)
                     if jump > self._max_jump:
                         return  # 점프 무시
+                    # UWB world 기준 heading 추정 (움직였을 때만)
+                    if jump > self.uwb_heading_min_move:
+                        self.uwb_heading = math.atan2(y - prev[1], x - prev[0])
+                        self.uwb_heading_t = time.time()
                 self._prev_robot = [x, y]
                 self.robot_pos = [x, y]
                 self.robot_qf = qf
@@ -181,31 +196,50 @@ class FollowMeNode(Node):
         cosy_cosp = 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
         self.robot_yaw = math.atan2(siny_cosp, cosy_cosp)
 
+    def _manual_target_cb(self, msg: Point):
+        """외부에서 인적 태그 좌표 강제 주입 (UWB world)."""
+        with self._lock:
+            self.manual_target = (float(msg.x), float(msg.y))
+            self.manual_target_t = time.time()
+        self.get_logger().info(f'수동 타겟 주입: ({msg.x:.2f}, {msg.y:.2f})')
+
     def _control_loop(self):
         cmd = Twist()
 
         with self._lock:
             robot_pos = self.robot_pos
-            target_pos = self.target_pos
+            tag_target = self.target_pos
+            tag_target_t = self.last_target_time
+            tag_target_qf = self.target_qf
+            manual_target = self.manual_target
+            manual_target_t = self.manual_target_t
             robot_qf = self.robot_qf
-            target_qf = self.target_qf
+            odom_yaw = self.robot_yaw
+            uwb_heading = self.uwb_heading
+            uwb_heading_t = self.uwb_heading_t
+
+        # 타겟 결정: 수동 주입이 신선하면 우선, 없으면 태그 기반
+        now = time.time()
+        target_pos = None
+        target_src = None
+        if manual_target is not None and (now - manual_target_t) < self.manual_target_timeout:
+            target_pos = manual_target
+            target_src = 'MANUAL'
+        elif tag_target is not None and (now - tag_target_t) < self.timeout and tag_target_qf >= self.qf_thresh:
+            target_pos = tag_target
+            target_src = 'TAG'
 
         if robot_pos is None or target_pos is None:
             self.state = self.IDLE
             self.pub_cmd.publish(cmd)
+            self.pub_status.publish(String(data='IDLE: 타겟 없음'))
             return
 
-        if target_qf < self.qf_thresh or robot_qf < self.qf_thresh:
+        if robot_qf < self.qf_thresh:
             self.state = self.STOPPED
             self.pub_cmd.publish(cmd)
             self.pub_status.publish(String(
-                data=f'STOPPED: QF low (R={robot_qf}, T={target_qf})'))
-            return
-
-        if time.time() - self.last_target_time > self.timeout:
-            self.state = self.STOPPED
-            self.pub_cmd.publish(cmd)
-            self.pub_status.publish(String(data='STOPPED: timeout'))
+                data=f'STOPPED: 로봇 QF low ({robot_qf})'))
             return
 
         dx = target_pos[0] - robot_pos[0]
@@ -218,12 +252,20 @@ class FollowMeNode(Node):
         if distance <= self.target_dist:
             self.pub_cmd.publish(cmd)
             self.pub_status.publish(String(
-                data=f'OK: dist={distance:.2f}m (반경 내)'))
+                data=f'OK[{target_src}]: dist={distance:.2f}m (반경 내)'))
             return
+
+        # 헤딩 결정: UWB 추정값 우선 (좌표 프레임 자동 정렬)
+        if uwb_heading is not None and (time.time() - uwb_heading_t) < self.uwb_heading_max_age:
+            yaw = uwb_heading
+            src = 'UWB'
+        else:
+            yaw = odom_yaw
+            src = 'odom'
 
         # 반경 밖 → 타겟 방향으로 회전 + 전진
         target_angle = math.atan2(dy, dx)
-        angle_err = target_angle - self.robot_yaw
+        angle_err = target_angle - yaw
         angle_err = math.atan2(math.sin(angle_err), math.cos(angle_err))
 
         linear = max(-self.max_speed, min(self.max_speed,
@@ -235,7 +277,9 @@ class FollowMeNode(Node):
         self.pub_cmd.publish(cmd)
 
         self.pub_status.publish(String(
-            data=f'FOLLOW: d={distance:.2f}m v={linear:.2f} ω={angular:.2f}'))
+            data=f'FOLLOW[{target_src}/{src}]: d={distance:.2f}m '
+                 f'yaw_err={math.degrees(angle_err):+.0f}deg '
+                 f'v={linear:.2f} ω={angular:+.2f}'))
 
     def _publish_viz(self):
         with self._lock:

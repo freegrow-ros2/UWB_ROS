@@ -1,10 +1,14 @@
 # ── Crazyflie Swarm Simulator Parameters ──
+# 좌표계: center-origin (2026-05-07). 박스 6.44 × 6.29 m, 박스 중앙 = (0, 0).
+# 앵커 4코너: DC08(-3.22,-3.145,0) SW / 109F(+3.22,-3.145,0) SE /
+#            4B24(-3.22,+3.145,0) NW / 568C(+3.22,+3.145,0) NE.
 
 crazyflie_sim:
   ros__parameters:
     num_drones: 5
 
-    # Start positions (ground, before takeoff)
+    # Start positions — 박스 안쪽 한 줄 (y=-2.0), x=-2..+2 (1m 간격).
+    # 0.3m 인셋: x∈[-2.92,+2.92], y∈[-2.845,+2.845]. 5대 모두 안.
     start_x: [-2.0, -1.0, 0.0, 1.0, 2.0]
     start_y: [-2.0, -2.0, -2.0, -2.0, -2.0]
 
@@ -21,11 +25,11 @@ uwb_drone_sim:
   ros__parameters:
     num_drones: 5
 
-    # Anchor positions [x, y, z] in metres (same as ground robot setup)
-    anchor0: [-4.5, -3.5, 2.0]   # red
-    anchor1: [ 4.5, -3.5, 2.0]   # green
-    anchor2: [ 4.5,  3.5, 2.0]   # blue
-    anchor3: [-4.5,  3.5, 2.0]   # yellow
+    # Anchor positions [x, y, z] — q1_uwb_sim과 동일, 박스 4코너 (center-origin)
+    anchor0: [-3.22, -3.145, 0.00]   # red    DC08
+    anchor1: [ 3.22, -3.145, 0.00]   # green  109F
+    anchor2: [-3.22,  3.145, 0.00]   # yellow 4B24
+    anchor3: [ 3.22,  3.145, 0.00]   # blue   568C
 
     # Gaussian range noise standard deviation (metres)
     range_noise_std: 0.05

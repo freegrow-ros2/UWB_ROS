@@ -70,7 +70,11 @@ class GoToNode(Node):
 
         # 상태
         self.robot_pos = None
-        self.robot_yaw = 0.0
+        self.robot_yaw = 0.0          # /odom yaw (로봇 로컬 프레임)
+        self.uwb_heading = None       # UWB 움직임으로부터 추정된 heading (UWB world)
+        self.uwb_heading_t = 0.0
+        self.uwb_heading_max_age = 3.0  # 초, 이보다 오래되면 신뢰 안 함
+        self.uwb_heading_min_move = 0.05  # m, 이 이상 움직여야 heading 갱신
         self.robot_qf = 0
         self.last_uwb_t = 0.0
         self.goal = None
@@ -163,10 +167,16 @@ class GoToNode(Node):
             return
 
         with self._lock:
-            if self._prev_robot is not None:
-                jump = math.hypot(x - self._prev_robot[0], y - self._prev_robot[1])
+            prev = self._prev_robot
+            if prev is not None:
+                jump = math.hypot(x - prev[0], y - prev[1])
                 if jump > self._max_jump:
                     return  # 점프 무시
+                # UWB world 기준 heading 추정 (로봇이 움직였을 때만)
+                move = math.hypot(x - prev[0], y - prev[1])
+                if move > self.uwb_heading_min_move:
+                    self.uwb_heading = math.atan2(y - prev[1], x - prev[0])
+                    self.uwb_heading_t = time.time()
             self._prev_robot = (x, y)
             self.robot_pos = (x, y)
             self.robot_qf = qf
@@ -183,10 +193,21 @@ class GoToNode(Node):
     def _control_loop(self):
         with self._lock:
             robot_pos = self.robot_pos
-            yaw = self.robot_yaw
+            odom_yaw = self.robot_yaw
+            uwb_heading = self.uwb_heading
+            uwb_heading_t = self.uwb_heading_t
             qf = self.robot_qf
             last_t = self.last_uwb_t
             goal = self.goal
+
+        # 헤딩 결정: 최근에 UWB로 추정된 heading이 있으면 우선 사용
+        # 없으면 /odom yaw로 fallback (좌표 프레임 안 맞으면 부정확함)
+        if uwb_heading is not None and (time.time() - uwb_heading_t) < self.uwb_heading_max_age:
+            yaw = uwb_heading
+            heading_src = 'UWB'
+        else:
+            yaw = odom_yaw
+            heading_src = 'odom'
 
         if goal is None:
             self._stop()

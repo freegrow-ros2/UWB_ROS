@@ -1,7 +1,15 @@
 <?xml version="1.0"?>
-<sdf version="1.6">
+<!--
+  Crazyflie 2.x — Gazebo Harmonic 시각화용 모델.
+
+  자세 제어 / 추력 / EKF는 Python 측 crazyflie_sim_node가 담당.
+  Gazebo는 단순히 SDF 모델을 띄우고 set_pose 서비스로 텔레포트하는 역할.
+  중력 off (모델이 떨어지지 않도록), 콜리전은 단순 박스 1개.
+-->
+<sdf version="1.10">
   <model name="crazyflie">
     <static>false</static>
+
     <link name="body">
       <gravity>false</gravity>
       <inertial>
@@ -12,7 +20,6 @@
         </inertia>
       </inertial>
 
-      <!-- Central PCB -->
       <visual name="pcb">
         <geometry><box><size>0.03 0.03 0.005</size></box></geometry>
         <material>
@@ -20,79 +27,73 @@
           <diffuse>0.15 0.15 0.15 1</diffuse>
         </material>
       </visual>
-
-      <!-- Arm X -->
       <visual name="arm_x">
         <geometry><box><size>0.092 0.006 0.003</size></box></geometry>
-        <material>
-          <ambient>0.2 0.2 0.2 1</ambient>
-          <diffuse>0.3 0.3 0.3 1</diffuse>
-        </material>
+        <material><ambient>0.2 0.2 0.2 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse></material>
       </visual>
-
-      <!-- Arm Y -->
       <visual name="arm_y">
         <geometry><box><size>0.006 0.092 0.003</size></box></geometry>
-        <material>
-          <ambient>0.2 0.2 0.2 1</ambient>
-          <diffuse>0.3 0.3 0.3 1</diffuse>
-        </material>
+        <material><ambient>0.2 0.2 0.2 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse></material>
       </visual>
 
-      <!-- Motor 0 (front-left) -->
       <visual name="motor_0">
         <pose>0.039 0.039 0.005 0 0 0</pose>
         <geometry><cylinder><radius>0.006</radius><length>0.008</length></cylinder></geometry>
         <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse></material>
       </visual>
-      <!-- Motor 1 (front-right) -->
       <visual name="motor_1">
         <pose>0.039 -0.039 0.005 0 0 0</pose>
         <geometry><cylinder><radius>0.006</radius><length>0.008</length></cylinder></geometry>
         <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse></material>
       </visual>
-      <!-- Motor 2 (rear-left) -->
       <visual name="motor_2">
         <pose>-0.039 0.039 0.005 0 0 0</pose>
         <geometry><cylinder><radius>0.006</radius><length>0.008</length></cylinder></geometry>
         <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse></material>
       </visual>
-      <!-- Motor 3 (rear-right) -->
       <visual name="motor_3">
         <pose>-0.039 -0.039 0.005 0 0 0</pose>
         <geometry><cylinder><radius>0.006</radius><length>0.008</length></cylinder></geometry>
         <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse></material>
       </visual>
 
-      <!-- Propeller 0 -->
       <visual name="prop_0">
         <pose>0.039 0.039 0.011 0 0 0</pose>
         <geometry><cylinder><radius>0.023</radius><length>0.001</length></cylinder></geometry>
         <material><ambient>0.8 0.8 0.8 0.4</ambient><diffuse>0.9 0.9 0.9 0.4</diffuse></material>
       </visual>
-      <!-- Propeller 1 -->
       <visual name="prop_1">
         <pose>0.039 -0.039 0.011 0 0 0</pose>
         <geometry><cylinder><radius>0.023</radius><length>0.001</length></cylinder></geometry>
         <material><ambient>0.8 0.8 0.8 0.4</ambient><diffuse>0.9 0.9 0.9 0.4</diffuse></material>
       </visual>
-      <!-- Propeller 2 -->
       <visual name="prop_2">
         <pose>-0.039 0.039 0.011 0 0 0</pose>
         <geometry><cylinder><radius>0.023</radius><length>0.001</length></cylinder></geometry>
         <material><ambient>0.8 0.8 0.8 0.4</ambient><diffuse>0.9 0.9 0.9 0.4</diffuse></material>
       </visual>
-      <!-- Propeller 3 -->
       <visual name="prop_3">
         <pose>-0.039 -0.039 0.011 0 0 0</pose>
         <geometry><cylinder><radius>0.023</radius><length>0.001</length></cylinder></geometry>
         <material><ambient>0.8 0.8 0.8 0.4</ambient><diffuse>0.9 0.9 0.9 0.4</diffuse></material>
       </visual>
 
-      <!-- Simplified collision -->
       <collision name="collision">
         <geometry><box><size>0.092 0.092 0.03</size></box></geometry>
       </collision>
     </link>
+
+    <!-- gz set_pose 서비스로 외부에서 텔레포트할 수 있도록 정적이 아님.
+         Pose feedback은 옵션이지만 디버깅에 유용. -->
+    <plugin filename="gz-sim-pose-publisher-system"
+            name="gz::sim::systems::PosePublisher">
+      <publish_link_pose>false</publish_link_pose>
+      <publish_sensor_pose>false</publish_sensor_pose>
+      <publish_collision_pose>false</publish_collision_pose>
+      <publish_visual_pose>false</publish_visual_pose>
+      <publish_nested_model_pose>false</publish_nested_model_pose>
+      <use_pose_vector_msg>false</use_pose_vector_msg>
+    </plugin>
+
   </model>
 </sdf>

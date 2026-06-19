@@ -4,6 +4,60 @@ GrowSpace UWB Creator Kit Q1의 **Gazebo 시뮬레이션** 패키지.
 실제 `serial_tag_node`와 동일한 토픽/메시지를 퍼블리시하는 **드롭인 대체** 노드로,
 하드웨어 없이 UWB 기반 알고리즘을 개발/테스트할 수 있다.
 
+> **🚨 2026-05-07 — Gazebo Harmonic 마이그레이션 + center-origin 좌표계**
+> Classic 11(`gazebo_ros`) → Harmonic(`gz-sim 8` + `ros_gz_*`).
+> 좌표계: 박스 6.44 × 6.29 m, **박스 중앙 = (0, 0)**, 4 anchor가 각 코너에 z=0.
+> 자세한 작업 내역, 테스트 방법, 향후 작업은 **[MIGRATION.md](MIGRATION.md)** 참조.
+>
+> 빠른 검증:
+> ```bash
+> source install/setup.bash
+> pytest-3 -p no:anyio -xvs src/UWB_ROS/q1_uwb_sim/test/test_smoke.py
+> # → 3 passed in ~48s (turtlebot / drone_swarm / integrated)
+> ```
+
+## 좌표계 (center-origin)
+
+```
+                    Y
+                    ↑
+                    │
+      4B24 ●────────┼────────● 568C
+   (-3.22,+3.145,0) │   (+3.22,+3.145,0)
+                    │
+                    │   비행 envelope
+                    │   x∈[-2.92, +2.92]
+                    │   y∈[-2.845, +2.845]
+                    │
+   ─────────────────★(0,0)─────────────── → X
+                    │
+                    │       ← 원점 = 박스 중앙
+                    │
+                    │       ⊙⊙⊙⊙⊙ ← 드론 5대 (y=-2)
+                    │
+      DC08 ●────────┼────────● 109F
+   (-3.22,-3.145,0) │  (+3.22,-3.145,0)
+```
+
+- **앵커 4코너**: DC08(SW, red), 109F(SE, green), 4B24(NW, yellow), 568C(NE, blue), 모두 z=0
+- **드론 시작**: (-2,-2), (-1,-2), (0,-2), (1,-2), (2,-2) — 박스 안 한 줄
+- **TurtleBot 시작**: (0, 0) 기본 / (0, +1.5) 통합 시나리오
+- **Formation/follow_me 중심**: (0, 0) — 원점
+
+## 검증된 시나리오 (Harmonic)
+
+| 런치 | 설명 | 헤드리스 검증 |
+|---|---|---|
+| `q1_uwb_world.launch.py` | TurtleBot 단독 + UWB sim | ✅ |
+| `drone_gazebo_world.launch.py` | 드론 5대 + Gazebo 3D 시각화 | ✅ |
+| `swarm_gazebo.launch.py` | 위 + swarm_show (formation 자동) | ✅ |
+| `integrated.launch.py` | TurtleBot + 드론 5대 같은 월드 | ✅ |
+| `turtlebot3_uwb_world.launch.py` | (alias → q1_uwb_world) | — |
+
+위 런치 외 `follow_me`, `geofence`, `agv_geofence`, `odom_uwb_compare`, `swarm_show`,
+`waypoint_mission`, `drone_follow_me`, `drone_uwb_world`, `drone_hover_test`,
+`parallel_tune`, `real_*`은 Gazebo 의존성이 없어 변경 없이 동작.
+
 ## 실제 vs 시뮬레이션 비교
 
 ```mermaid

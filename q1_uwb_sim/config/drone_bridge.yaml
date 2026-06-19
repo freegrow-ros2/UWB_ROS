@@ -1,0 +1,12 @@
+# ros_gz_bridge — 드론 시나리오용 (최소).
+#
+# 드론은 자체 Python 동역학 사용 → wall clock(use_sim_time=false)으로 동작.
+# gz는 시각화 + set_pose 서비스만 담당. 따라서 토픽 브리지는 거의 필요 없음.
+#
+# 단, swarm/통합 시나리오에서 sim_time 동기화가 필요하면 /clock만 브리지.
+
+- ros_topic_name: "/clock"
+  gz_topic_name: "/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS

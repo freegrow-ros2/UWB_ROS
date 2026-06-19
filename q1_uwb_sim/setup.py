@@ -18,6 +18,9 @@ setup(
         (os.path.join('share', package_name, 'models', 'q1_uwb_robot'),
          ['models/q1_uwb_robot/model.config',
           'models/q1_uwb_robot/q1_uwb_robot.sdf']),
+        (os.path.join('share', package_name, 'models', 'crazyflie'),
+         ['models/crazyflie/model.config',
+          'models/crazyflie/crazyflie.sdf']),
         (os.path.join('share', package_name, 'rviz'), glob('rviz/*.rviz')),
     ],
     install_requires=['setuptools', 'numpy'],
@@ -46,6 +49,10 @@ setup(
             # Real drone bridge
             'crazyflie_bridge = q1_uwb_sim.crazyflie_bridge_node:main',
             'agv_geofence = q1_uwb_sim.agv_geofence_node:main',
+            # gz Harmonic pose sync (Python 시뮬 → Gazebo 모델 텔레포트)
+            'gz_pose_sync = q1_uwb_sim.gz_pose_sync_node:main',
+            # gz Harmonic spawn + pose sync 통합 (ros_gz_sim create 우회)
+            'gz_spawner = q1_uwb_sim.gz_spawner_node:main',
         ],
     },
 )

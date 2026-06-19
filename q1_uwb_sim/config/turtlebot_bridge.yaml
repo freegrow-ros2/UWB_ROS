@@ -1,0 +1,43 @@
+# ros_gz_bridge — TurtleBot diff_drive 시나리오용.
+#
+# Gazebo Harmonic gz-sim 토픽 ↔ ROS2 토픽 매핑.
+# ros_gz_bridge 노드가 이 YAML을 읽어서 양방향 또는 단방향 브리지를 셋업.
+#
+# 사용:
+#   ros2 run ros_gz_bridge parameter_bridge \
+#     --ros-args -p config_file:=$(ros2 pkg prefix q1_uwb_sim)/share/q1_uwb_sim/config/turtlebot_bridge.yaml
+
+# /clock — Gazebo 시뮬 시간 → ROS use_sim_time=true 노드들에 필요
+- ros_topic_name: "/clock"
+  gz_topic_name: "/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS
+
+# /cmd_vel — ROS twist 명령 → gz diff_drive
+- ros_topic_name: "/cmd_vel"
+  gz_topic_name: "/cmd_vel"
+  ros_type_name: "geometry_msgs/msg/Twist"
+  gz_type_name: "gz.msgs.Twist"
+  direction: ROS_TO_GZ
+
+# /odom — gz diff_drive 오도메트리 → ROS
+- ros_topic_name: "/odom"
+  gz_topic_name: "/odom"
+  ros_type_name: "nav_msgs/msg/Odometry"
+  gz_type_name: "gz.msgs.Odometry"
+  direction: GZ_TO_ROS
+
+# /tf — gz 동적 TF (odom→base_footprint) → ROS
+- ros_topic_name: "/tf"
+  gz_topic_name: "/tf"
+  ros_type_name: "tf2_msgs/msg/TFMessage"
+  gz_type_name: "gz.msgs.Pose_V"
+  direction: GZ_TO_ROS
+
+# /joint_states — 휠 각도 → ROS (robot_state_publisher가 읽음)
+- ros_topic_name: "/joint_states"
+  gz_topic_name: "/world/q1_uwb_room/model/q1_uwb_robot/joint_state"
+  ros_type_name: "sensor_msgs/msg/JointState"
+  gz_type_name: "gz.msgs.Model"
+  direction: GZ_TO_ROS

@@ -29,5 +29,9 @@ crazyflie_driver:
     emergency_stop_enabled: true
     low_battery_voltage: 3.3
 
+    # 라디오 1개를 4대가 공유 → 로그 데이터가 느려 Kalman 수렴이 단일기보다
+    # 오래 걸린다. 5s면 뒤쪽 드론이 타임아웃 후 미수렴 상태로 이륙(=안 뜸).
+    kalman_convergence_timeout: 15.0
+
     # --- Control loop ---
     control_rate: 20.0
